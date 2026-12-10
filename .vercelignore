@@ -1,0 +1,10 @@
+# Over Vercel's 100 MB upload limit: the site plays assets/india_video_loop.webm instead
+assets/india_video.mp4
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
