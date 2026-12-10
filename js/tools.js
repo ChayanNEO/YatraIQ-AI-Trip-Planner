@@ -1,7 +1,8 @@
 /* =========================================================
    YatraIQ — Traveller tools (Menu)
    • Live GPS: real-time position, trail, speed, nearest town,
-     distance/bearing to your destination, nearby help (OpenStreetMap)
+     a real road route to your destination (OSRM), distance/bearing,
+     nearby help (OpenStreetMap)
    • Travel Emergency Intelligence: SOS, location sharing, live
      seasonal/regional advisories, nearby hospitals & police, playbooks
    • Local Etiquette & Cultural Assistant: state customs, phrases,
@@ -173,7 +174,12 @@
   // =========================================================
   // LIVE GPS
   // =========================================================
-  const gps = { watch: null, track: [], dist: 0, started: 0, follow: true, map: null, L: null, layers: {}, target: null, view: null, nearby: null, route: null };
+  const gps = { watch: null, track: [], dist: 0, started: 0, follow: true, map: null, L: null, layers: {}, target: null, view: null, nearby: null, route: null, manual: null, editingLoc: false };
+  // "Where am I" for route/target/nearby purposes: a manually chosen starting point if set, else the real live GPS fix.
+  // Raw ctx.pos (live sensor data) is left untouched so Share location / SOS always use the traveller's real position.
+  function myPos() {
+    return gps.manual ? { lat: gps.manual.lat, lng: gps.manual.lng, acc: null, speed: null, heading: null, alt: null, t: null } : ctx.pos;
+  }
   const chip = document.createElement('button');
   chip.className = 'gps-chip'; chip.hidden = true; chip.setAttribute('aria-label', 'Open live GPS');
   chip.addEventListener('click', () => openGPS());
@@ -225,14 +231,49 @@
     return loadLeaflet.p;
   }
 
+  // ---------------- starting point: live GPS by default, or a manually chosen town ----------------
+  function renderLocMode() {
+    const body = gps.view; if (!body) return;
+    const el = $('#gpsLocMode', body); if (!el) return;
+    if (gps.editingLoc) {
+      el.innerHTML = `<div class="gps-target-row"><input id="gpsLocInput" placeholder="Any town or city in India" autocomplete="off" value="${esc(gps.manual ? gps.manual.name : '')}" /><button class="btn btn-sm btn-ghost" id="gpsLocGo">Set</button><button class="btn btn-sm btn-ghost" id="gpsLocCancel" title="Cancel">✕</button></div>`;
+      if (window.BharatUI) BharatUI.autocomplete($('#gpsLocInput', body), 'to');
+      $('#gpsLocGo', body).addEventListener('click', setManualLoc);
+      $('#gpsLocInput', body).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); setManualLoc(); } });
+      $('#gpsLocInput', body).addEventListener('change', setManualLoc); // picking a suggestion applies instantly, no "Set" click needed
+      $('#gpsLocCancel', body).addEventListener('click', () => { gps.editingLoc = false; renderLocMode(); });
+      $('#gpsLocInput', body).focus();
+    } else if (gps.manual) {
+      el.innerHTML = `<div class="gps-loc-chip"><span>📍 ${esc(gps.manual.name)}, ${esc(gps.manual.state)}</span><small>Manually set — live sensor stats are off while this is on</small></div>
+        <div class="gps-loc-actions"><button class="btn btn-sm btn-ghost" id="gpsLocEdit">✏️ Change</button><button class="btn btn-sm btn-ghost" id="gpsLocLive" title="Use my live location">📡 Use live location</button></div>`;
+      $('#gpsLocEdit', body).addEventListener('click', () => { gps.editingLoc = true; renderLocMode(); });
+      $('#gpsLocLive', body).addEventListener('click', () => { gps.manual = null; afterLocChange(); });
+    } else {
+      el.innerHTML = `<div class="gps-loc-chip live"><span>📡 Using your live location</span><small>${ctx.near ? `Near ${esc(ctx.near.town.name)}, ${esc(ctx.near.town.state)}` : 'Waiting for a GPS fix…'}</small></div>
+        <div class="gps-loc-actions"><button class="btn btn-sm btn-ghost" id="gpsLocEdit">✏️ Set a different starting point</button></div>`;
+      $('#gpsLocEdit', body).addEventListener('click', () => { gps.editingLoc = true; renderLocMode(); });
+    }
+  }
+  function setManualLoc() {
+    const body = gps.view; if (!body) return;
+    const v = $('#gpsLocInput', body).value.trim(); const d = v && E.findDest(v);
+    if (!d || !Number.isFinite(d.lat)) { toast('Pick a town from the suggestions', '📍'); return; }
+    gps.manual = { name: d.name, state: d.state, lat: d.lat, lng: d.lng };
+    gps.editingLoc = false;
+    afterLocChange();
+  }
+  function afterLocChange() {
+    gps.route = null; lastRouteTarget = null; lastRoutePos = null; lastNearPos = null;
+    renderLocMode(); drawMap(true); updateView(); // updateView triggers a fresh nearby/route fetch since the caches above were just cleared
+  }
+
   function openGPS() {
-    const dest = tripDest();
-    if (!gps.target && dest) gps.target = { name: dest.name, state: dest.state, lat: dest.lat, lng: dest.lng };
     const body = Modal.open(`<h3>🛰️ Live GPS</h3><p class="sub">Your live position on the map, updated as you move. Nothing is sent to us: the location stays in this browser.</p>
       <div class="gps-wrap">
         <div class="gps-map-box"><div id="gpsMap" class="gps-map"><div class="gps-map-msg" id="gpsMapMsg">Loading map…</div></div>
           <div class="gps-map-tools"><button class="btn btn-sm btn-ghost" id="gpsCenter" title="Follow my position">◎ Recenter</button><button class="btn btn-sm btn-ghost" id="gpsFit" title="Show me and my destination">⤢ Fit route</button></div></div>
         <div class="gps-side">
+          <div class="gps-target gps-loc" id="gpsLocBox"><label>Starting point</label><div id="gpsLocMode"></div></div>
           <div class="gps-status" id="gpsStatus"></div>
           <div class="gps-stats" id="gpsStats"></div>
           <div class="gps-target"><label>Navigate to</label><div class="gps-target-row"><input id="gpsTarget" placeholder="Any town or city in India" value="${esc(gps.target ? gps.target.name : '')}" autocomplete="off" /><button class="btn btn-sm btn-ghost" id="gpsTargetGo">Set</button></div><div id="gpsTargetInfo" class="gps-target-info"></div></div>
@@ -241,10 +282,11 @@
       </div>
       <div class="gps-near-head"><h4>Nearby help</h4><div class="chips" id="gpsNearChips">${[['hospital,clinic,doctors', '🏥 Medical'], ['police', '👮 Police'], ['pharmacy', '💊 Pharmacy'], ['atm', '🏧 ATM'], ['fuel', '⛽ Fuel'], ['station', '🚉 Station'], ['toilets', '🚻 Toilets']].map(([k, l], i) => `<button data-k="${k}" class="${i === 0 ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div id="gpsNear" class="tl-near-list"><p class="muted tl-empty">Start GPS to see what is around you.</p></div>
-      <p class="tl-foot">Map © OpenStreetMap contributors. Nearby places from OpenStreetMap (Overpass). Directions open in Google Maps.</p>`, { wide: true });
-    gps.view = body; gps.follow = true; gps.nearby = 'hospital,clinic,doctors';
+      <p class="tl-foot">Map © OpenStreetMap contributors. Road route by OSRM (follows real roads, not a straight line). Nearby places from OpenStreetMap (Overpass). Directions open in Google Maps.</p>`, { wide: true });
+    gps.view = body; gps.follow = true; gps.nearby = 'hospital,clinic,doctors'; gps.editingLoc = false;
     updateChip();
     Modal.onClose = () => { if (gps.map) { gps.map.remove(); gps.map = null; gps.layers = {}; } gps.view = null; updateChip(); };
+    renderLocMode();
     if (window.BharatUI) BharatUI.autocomplete($('#gpsTarget', body), 'to');
     const setTarget = () => {
       const v = $('#gpsTarget', body).value.trim(); const d = v && E.findDest(v);
@@ -253,20 +295,22 @@
     };
     $('#gpsTargetGo', body).addEventListener('click', setTarget);
     $('#gpsTarget', body).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); setTarget(); } });
+    $('#gpsTarget', body).addEventListener('change', setTarget); // picking a suggestion (click or Enter) routes instantly, no "Set" click needed
     $('#gpsToggle', body).addEventListener('click', () => (gps.watch == null ? startGPS() : stopGPS()));
     $('#gpsShare', body).addEventListener('click', shareLocation);
-    $('#gpsCenter', body).addEventListener('click', () => { gps.follow = true; if (gps.map && ctx.pos) gps.map.setView([ctx.pos.lat, ctx.pos.lng], Math.max(gps.map.getZoom(), 15)); });
+    $('#gpsCenter', body).addEventListener('click', () => { gps.follow = true; const p = myPos(); if (gps.map && p) gps.map.setView([p.lat, p.lng], Math.max(gps.map.getZoom(), 15)); });
     $('#gpsFit', body).addEventListener('click', () => drawMap(true));
     $$('#gpsNearChips button', body).forEach((b) => b.addEventListener('click', () => { $$('#gpsNearChips button', body).forEach((x) => x.classList.toggle('on', x === b)); gps.nearby = b.dataset.k; loadNearby(true); }));
     loadLeaflet().then((L) => {
       if (gps.view !== body) return;
       gps.L = L;
-      const start = ctx.pos ? [ctx.pos.lat, ctx.pos.lng] : gps.target ? [gps.target.lat, gps.target.lng] : [22.6, 79.0];
-      gps.map = L.map($('#gpsMap', body), { zoomControl: true, attributionControl: true }).setView(start, ctx.pos ? 15 : gps.target ? 10 : 4);
+      const p0 = myPos();
+      const start = p0 ? [p0.lat, p0.lng] : gps.target ? [gps.target.lat, gps.target.lng] : [22.6, 79.0];
+      gps.map = L.map($('#gpsMap', body), { zoomControl: true, attributionControl: true }).setView(start, p0 ? 15 : gps.target ? 10 : 4);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(gps.map);
       gps.map.on('dragstart', () => { gps.follow = false; });
       $('#gpsMapMsg', body) && $('#gpsMapMsg', body).remove();
-      drawMap(!ctx.pos);
+      drawMap(!p0);
     }).catch((e) => { const m = $('#gpsMapMsg', body); if (m) m.textContent = e.message + ' Your live position still updates on the right.'; });
     if (gps.watch == null) startGPS();
     updateView();
@@ -274,15 +318,26 @@
 
   function drawMap(fit) {
     const L = gps.L, map = gps.map; if (!L || !map) return;
-    const ly = gps.layers;
-    if (ctx.pos) {
-      const ll = [ctx.pos.lat, ctx.pos.lng];
-      if (!ly.me) {
-        ly.acc = L.circle(ll, { radius: ctx.pos.acc || 30, color: '#f0561f', weight: 1, fillColor: '#f0561f', fillOpacity: 0.12 }).addTo(map);
-        ly.me = L.marker(ll, { icon: L.divIcon({ className: 'gps-me', html: '<i></i>', iconSize: [22, 22] }), zIndexOffset: 1000, title: 'You are here' }).addTo(map);
-      } else { ly.me.setLatLng(ll); ly.acc.setLatLng(ll).setRadius(ctx.pos.acc || 30); }
-      const pts = gps.track.map((p) => [p.lat, p.lng]);
-      if (!ly.trail) ly.trail = L.polyline(pts, { color: '#1f4d3f', weight: 4, opacity: 0.8 }).addTo(map); else ly.trail.setLatLngs(pts);
+    const ly = gps.layers, p = myPos();
+    if (p) {
+      const ll = [p.lat, p.lng];
+      if (gps.manual) {
+        if (ly.acc) { map.removeLayer(ly.acc); ly.acc = null; }
+        if (ly.trail) { map.removeLayer(ly.trail); ly.trail = null; }
+        if (!ly.me || !ly.meManual) {
+          if (ly.me) map.removeLayer(ly.me);
+          ly.me = L.marker(ll, { icon: L.divIcon({ className: 'gps-manual-pin', html: '📍', iconSize: [26, 26], iconAnchor: [13, 24] }), zIndexOffset: 1000, title: 'Starting point (manually set)' }).addTo(map);
+          ly.meManual = true;
+        } else ly.me.setLatLng(ll);
+      } else {
+        if (ly.meManual) { map.removeLayer(ly.me); ly.me = null; ly.meManual = false; }
+        if (!ly.me) {
+          ly.acc = L.circle(ll, { radius: p.acc || 30, color: '#f0561f', weight: 1, fillColor: '#f0561f', fillOpacity: 0.12 }).addTo(map);
+          ly.me = L.marker(ll, { icon: L.divIcon({ className: 'gps-me', html: '<i></i>', iconSize: [22, 22] }), zIndexOffset: 1000, title: 'You are here' }).addTo(map);
+        } else { ly.me.setLatLng(ll); if (ly.acc) ly.acc.setLatLng(ll).setRadius(p.acc || 30); }
+        const pts = gps.track.map((pt) => [pt.lat, pt.lng]);
+        if (!ly.trail) ly.trail = L.polyline(pts, { color: '#1f4d3f', weight: 4, opacity: 0.8 }).addTo(map); else ly.trail.setLatLngs(pts);
+      }
     }
     if (gps.target) {
       const tl = [gps.target.lat, gps.target.lng];
@@ -295,7 +350,7 @@
         if (ly.line) { map.removeLayer(ly.line); ly.line = null; }
       } else {
         if (ly.route) { map.removeLayer(ly.route); ly.route = null; }
-        const line = ctx.pos ? [[ctx.pos.lat, ctx.pos.lng], tl] : [];
+        const line = p ? [[p.lat, p.lng], tl] : [];
         if (!ly.line) ly.line = L.polyline(line, { color: '#f0561f', weight: 2, dashArray: '6 8', opacity: 0.9 }).addTo(map); else ly.line.setLatLngs(line);
       }
     } else {
@@ -304,21 +359,21 @@
     }
     if (fit) {
       const b = ly.route ? ly.route.getLatLngs().slice() : [];
-      if (!b.length) { if (ctx.pos) b.push([ctx.pos.lat, ctx.pos.lng]); if (gps.target) b.push([gps.target.lat, gps.target.lng]); }
-      if (b.length >= 2) { gps.follow = false; map.fitBounds(b, { padding: [40, 40], maxZoom: 15 }); } else if (b.length) map.setView(b[0], ctx.pos ? 15 : 10);
-    } else if (gps.follow && ctx.pos) map.panTo([ctx.pos.lat, ctx.pos.lng], { animate: true });
+      if (!b.length) { if (p) b.push([p.lat, p.lng]); if (gps.target) b.push([gps.target.lat, gps.target.lng]); }
+      if (b.length >= 2) { gps.follow = false; map.fitBounds(b, { padding: [40, 40], maxZoom: 15 }); } else if (b.length) map.setView(b[0], p ? 15 : 10);
+    } else if (gps.follow && !gps.manual && p) map.panTo([p.lat, p.lng], { animate: true });
   }
 
   let lastNearPos = null;
   async function loadNearby(force) {
-    const body = gps.view; if (!body || !ctx.pos) return;
-    if (!force && lastNearPos && km(lastNearPos, ctx.pos) < 0.5) return; // refresh after moving 500 m
-    lastNearPos = { ...ctx.pos };
+    const body = gps.view, p = myPos(); if (!body || !p) return;
+    if (!force && lastNearPos && km(lastNearPos, p) < 0.5) return; // refresh after moving 500 m
+    lastNearPos = { ...p };
     const box = $('#gpsNear', body); box.innerHTML = '<p class="muted tl-empty">Searching around you…</p>';
     try {
-      const list = await fetchNearby(ctx.pos, gps.nearby.split(','));
+      const list = await fetchNearby(p, gps.nearby.split(','));
       if (gps.view !== body) return;
-      box.innerHTML = nearbyHTML(list, ctx.pos);
+      box.innerHTML = nearbyHTML(list, p);
       if (gps.map && gps.L) {
         if (gps.layers.near) gps.layers.near.remove();
         gps.layers.near = gps.L.layerGroup(list.slice(0, 14).map((x) => gps.L.marker([x.lat, x.lng], { icon: gps.L.divIcon({ className: 'gps-poi', html: KINDS[x.kind][0], iconSize: [24, 24] }), title: x.name }).bindTooltip(esc(x.name)))).addTo(gps.map);
@@ -340,15 +395,15 @@
   }
   let lastRoutePos = null, lastRouteTarget = null, routeReq = 0;
   async function loadRoute(force) {
-    const body = gps.view; if (!body || !ctx.pos || !gps.target) return;
+    const body = gps.view, p = myPos(); if (!body || !p || !gps.target) return;
     const targetChanged = lastRouteTarget !== gps.target;
     if (targetChanged) { gps.route = null; lastRouteTarget = gps.target; lastRoutePos = null; }
-    if (!force && !targetChanged && gps.route && lastRoutePos && km(lastRoutePos, ctx.pos) < 1) return; // refresh only after moving 1 km
-    const myTarget = gps.target, myPos = { ...ctx.pos };
-    lastRoutePos = myPos;
+    if (!force && !targetChanged && gps.route && lastRoutePos && km(lastRoutePos, p) < 1) return; // refresh only after moving 1 km
+    const reqTarget = gps.target, reqPos = { ...p };
+    lastRoutePos = reqPos;
     const myReq = ++routeReq;
-    const r = await fetchRoadRoute(myPos, myTarget);
-    if (myReq !== routeReq || gps.view !== body || gps.target !== myTarget) return; // stale: target or modal changed meanwhile
+    const r = await fetchRoadRoute(reqPos, reqTarget);
+    if (myReq !== routeReq || gps.view !== body || gps.target !== reqTarget) return; // stale: target or modal changed meanwhile
     if (r) gps.route = r; // on failure, keep any previous good route for this target rather than blanking it
     drawMap(false);
     renderTargetInfo();
@@ -356,7 +411,7 @@
 
   function renderTargetInfo() {
     const body = gps.view; if (!body) return;
-    const p = ctx.pos, info = $('#gpsTargetInfo', body), dir = $('#gpsDir', body);
+    const p = myPos(), info = $('#gpsTargetInfo', body), dir = $('#gpsDir', body);
     if (!info) return;
     if (gps.target) {
       const d = p ? km(p, gps.target) : null;
@@ -379,26 +434,23 @@
     $('#gpsStatus', body).innerHTML = errMsg ? `<span class="gps-err">⚠️ ${esc(errMsg)}</span>` : on ? (p ? `<span class="gps-on"><i class="gps-dot"></i>Live · updated ${new Date(p.t).toLocaleTimeString('en-IN')}</span>` : '<span class="gps-on"><i class="gps-dot"></i>Finding your position… allow location if asked</span>') : '<span class="muted">GPS is off</span>';
     const mins = gps.started && on ? Math.round((Date.now() - gps.started) / 60000) : 0;
     const stat = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
-    $('#gpsStats', body).innerHTML = p ? [
-      stat('Near', ctx.near ? `${esc(ctx.near.town.name)}<em>${esc(ctx.near.town.district)}, ${esc(ctx.near.town.state)} · ${fmtKm(ctx.near.km)}</em>` : '—'),
-      stat('Coordinates', `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`),
-      stat('Accuracy', `±${Math.round(p.acc)} m`),
-      stat('Speed', p.speed != null && p.speed >= 0 ? `${(p.speed * 3.6).toFixed(p.speed * 3.6 < 10 ? 1 : 0)} km/h` : '—'),
-      stat('Heading', p.heading != null && !Number.isNaN(p.heading) ? `${Math.round(p.heading)}° ${cardinal(p.heading)}` : '—'),
-      stat('Altitude', p.alt != null ? `${Math.round(p.alt)} m` : '—'),
-      stat('Travelled', fmtKm(gps.dist)),
-      stat('Tracking', on ? `${mins} min` : '—'),
-    ].join('') : '<p class="muted">Your live stats appear here once GPS has a fix.</p>';
-    const info = $('#gpsTargetInfo', body), dir = $('#gpsDir', body);
-    if (gps.target) {
-      const d = p ? km(p, gps.target) : null;
-      const road = d != null ? d * 1.3 : null;
-      const spd = p && p.speed > 2 ? p.speed * 3.6 : 40;
-      info.innerHTML = d != null ? `<b>${esc(gps.target.name)}</b> is <b>${fmtKm(d)}</b> away (straight line) towards <b>${cardinal(bearing(p, gps.target))}</b> · about ${fmtKm(road)} by road, ~${road / spd < 1 ? Math.round((road / spd) * 60) + ' min' : (road / spd).toFixed(1) + ' h'} at ${Math.round(spd)} km/h` : `<b>${esc(gps.target.name)}</b>, ${esc(gps.target.state || '')}`;
-      dir.href = dirLink(p, gps.target); dir.removeAttribute('aria-disabled');
-    } else { info.innerHTML = '<span class="muted">Plan a trip or pick a town to see distance and direction.</span>'; dir.href = p ? mapsLink(p) : '#'; }
+    $('#gpsStats', body).innerHTML = gps.manual
+      ? '<p class="muted">Using a manually set starting point — live sensor stats (speed, heading, accuracy) need live GPS. Switch back with “📡 Use live location” above.</p>'
+      : (p ? [
+        stat('Near', ctx.near ? `${esc(ctx.near.town.name)}<em>${esc(ctx.near.town.district)}, ${esc(ctx.near.town.state)} · ${fmtKm(ctx.near.km)}</em>` : '—'),
+        stat('Coordinates', `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`),
+        stat('Accuracy', `±${Math.round(p.acc)} m`),
+        stat('Speed', p.speed != null && p.speed >= 0 ? `${(p.speed * 3.6).toFixed(p.speed * 3.6 < 10 ? 1 : 0)} km/h` : '—'),
+        stat('Heading', p.heading != null && !Number.isNaN(p.heading) ? `${Math.round(p.heading)}° ${cardinal(p.heading)}` : '—'),
+        stat('Altitude', p.alt != null ? `${Math.round(p.alt)} m` : '—'),
+        stat('Travelled', fmtKm(gps.dist)),
+        stat('Tracking', on ? `${mins} min` : '—'),
+      ].join('') : '<p class="muted">Your live stats appear here once GPS has a fix.</p>');
+    if (!gps.editingLoc && !gps.manual) renderLocMode(); // keep the "near <town>" live subtitle fresh; skip while typing or when manual (static)
+    renderTargetInfo();
     drawMap(false);
-    if (p) loadNearby(false);
+    const mp = myPos();
+    if (mp) { loadNearby(false); if (gps.target) loadRoute(false); }
   }
 
   // =========================================================
