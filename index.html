@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en-IN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YatraIQ — AI Trip Planner for India</title>
+  <meta name="description" content="YatraIQ plans complete, budget-friendly trips across India with train, bus, flight and hotel booking — made in India, for India." />
+  <meta name="theme-color" content="#f7f5f0" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/logo-mark.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Outfit:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&family=Noto+Sans+Bengali:wght@600&family=Noto+Sans+Devanagari:wght@600&family=Noto+Sans+Tamil:wght@600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=dates4" />
+</head>
+<body>
+  <!-- ============ INDIA-ONLY GATE ============ -->
+  <div id="gate" class="gate" role="dialog" aria-live="polite">
+    <div id="gateChecking" class="ls">
+      <div class="ls-brand"><img src="assets/logo-mark.png" alt="" class="logo-mark" /><span class="logo-text">Yatra<b>IQ</b></span></div>
+      <p class="ls-tag">Plan · Explore · Travel smarter</p>
+      <svg class="route" viewBox="0 0 260 74" aria-hidden="true"><path class="route-base" d="M22 56 C 84 -6, 176 -6, 238 56" /><path class="route-line" d="M22 56 C 84 -6, 176 -6, 238 56" pathLength="100" /><circle class="route-pin" cx="22" cy="56" r="6" /><circle class="route-pin end" cx="238" cy="56" r="6" /><circle class="route-dot" r="5"><animateMotion dur="2.4s" repeatCount="indefinite" path="M22 56 C 84 -6, 176 -6, 238 56" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".55 0 .45 1" /></circle></svg>
+      <p class="ls-status">Getting your trip ready…</p>
+      <p class="ls-note">Made for travellers in Bharat</p>
+    </div>
+    <div id="gateBlocked" class="gate-card" hidden>
+      <div class="gate-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.6" /></svg></div>
+      <small class="gate-eyebrow">India-only, for now</small>
+      <h2>You seem to be outside India</h2>
+      <p class="muted">YatraIQ’s fares, routes, stays and bookings work only for travellers in India, and your connection looks like it’s coming from somewhere else.</p>
+      <p class="gate-small">Using a VPN? Switch it off, then try again.</p>
+      <button class="btn btn-primary" id="gateRetry">Try again</button>
+    </div>
+  </div>
+
+
+  <!-- ============ NAVBAR ============ -->
+  <header class="nav" id="nav">
+    <a href="#top" class="logo" aria-label="YatraIQ home"><img src="assets/logo-mark.png" alt="" class="logo-mark" /><span class="logo-text">Yatra<b>IQ</b></span></a>
+    <nav class="nav-links" id="navLinks">
+      <a href="#planner">Plan a Trip</a>
+      <a href="#explore">Destinations</a>
+      <a href="#bharat">All of Bharat</a>
+      <a href="#" data-action="surprise">Surprise Me 🎡</a>
+      <a href="#" data-action="mytrips">My Trips <span class="pill-count" id="tripCount">0</span></a>
+    </nav>
+    <div class="nav-actions">
+      <a href="#planner" class="btn btn-outline btn-sm nav-cta">Plan a trip</a>
+      <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">🌙</button>
+      <button class="menu-btn" id="menuBtn" aria-label="Open menu: GPS, emergency, culture and bargaining tools"><span class="menu-ic" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-lbl">Menu</span></button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ============ HERO ============ -->
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-greet"><span id="greetWord">Namaste</span> <span class="wave">👋</span></div>
+        <h1 class="hero-title">Bharat ghoomo,<br /><em>budget mein.</em></h1>
+        <p class="hero-sub">Plan the whole trip in one go: trains, buses, flights, stays, food and a day-by-day itinerary, at the lowest smart price. Works for any of India’s 7,900+ towns.</p>
+
+        <form class="quick" id="quickForm" autocomplete="off">
+          <label class="q-f"><span>From</span><input id="qFrom" placeholder="Your city or town" /></label>
+          <label class="q-f"><span>To</span><input id="qTo" placeholder="Anywhere in India" /></label>
+          <label class="q-f q-sm q-date"><span>Start</span><input type="date" id="qDate" aria-label="Trip start date" /></label>
+          <label class="q-f q-sm q-date"><span>Till</span><input type="date" id="qEnd" aria-label="Trip end date" /></label>
+          <label class="q-f q-sm q-pax"><span>Travellers</span>
+            <input id="qPax" type="number" min="1" step="1" inputmode="numeric" value="2" aria-label="Number of travellers" /></label>
+          <label class="q-f q-sm q-budget"><span>Budget</span>
+            <select id="qBudget"><option value="10000">Up to ₹10,000</option><option value="20000" selected>Up to ₹20,000</option><option value="40000">Up to ₹40,000</option><option value="75000">Up to ₹75,000</option><option value="150000">Up to ₹1.5 lakh</option></select></label>
+          <button type="submit" class="q-go" aria-label="Plan my trip"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        </form>
+        <p class="hero-meta"><b data-count="7935" id="statDest">0</b> towns · <b data-count="36" id="statOrig">0</b> states &amp; UTs · up to <b data-count="40" data-suffix="%">0</b> cheaper than packages</p>
+      </div>
+
+      <div class="feature-row">
+        <a href="#explore" class="feature reveal" id="featHills" data-scene="mountains" data-photo="mcleodganj">
+          <h3>More mountains.<br />More memories.</h3>
+          <span class="btn btn-light btn-sm">Get inspired</span>
+        </a>
+        <a href="#" class="feature reveal" data-action="surprise" data-scene="rails" data-photo="darjeeling">
+          <h3>Find your freedom<br />on the rails.</h3>
+          <span class="btn btn-light btn-sm">Spin &amp; surprise me</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ============ DEALS ============ -->
+    <section class="section deals" id="deals">
+      <div class="row-head reveal">
+        <h2>Exclusive deals</h2>
+        <a href="#planner" class="link-more">Plan a trip →</a>
+      </div>
+      <div class="chips deal-chips reveal" id="dealChips">
+        <button data-v="all" class="on">All</button>
+        <button data-v="train">🚆 Trains</button>
+        <button data-v="hotel">🏨 Stays</button>
+        <button data-v="flight">✈️ Flights</button>
+        <button data-v="student">🎓 Students</button>
+      </div>
+      <div class="deal-grid" id="dealGrid">
+        <div class="deal reveal" data-cat="train hotel flight" data-scene="beach" data-photo="andaman"><small>Welcome offer</small><h3>PEHLI YATRA<br />₹100 OFF</h3><p>On your first booking of any kind.</p><button class="deal-code" data-code="PEHLIYATRA">PEHLIYATRA ⧉</button></div>
+        <div class="deal reveal" data-cat="train student" data-scene="snow" data-photo="manali"><small>For students</small><h3>Student special<br />₹150 off</h3><p>Show your college ID while travelling.</p><button class="deal-code" data-code="STUDENT">STUDENT ⧉</button></div>
+        <div class="deal reveal" data-cat="flight hotel train" data-scene="city" data-photo="kolkata"><small>Every booking</small><h3>Get flat<br />10% off</h3><p>Up to ₹500 off trains, flights and stays.</p><button class="deal-code" data-code="BHARAT10">BHARAT10 ⧉</button></div>
+      </div>
+    </section>
+
+    <!-- ============ FESTIVAL TICKER ============ -->
+    <div class="ticker"><div class="ticker-track" id="ticker"></div></div>
+
+    <!-- ============ PLANNER ============ -->
+    <section class="section" id="planner">
+      <div class="section-head reveal">
+        <span class="eyebrow">Trip planner</span>
+        <h2>Design your <span class="grad-text">dream yatra</span></h2>
+        <p class="muted">Fill in a few details. Our AI picks the smartest combo of transport, stay &amp; sights that fits your wallet.</p>
+      </div>
+
+      <form class="planner glass reveal" id="planForm" autocomplete="off" novalidate>
+        <div class="route-row">
+          <div class="field">
+            <label for="fromInput">🛫 From</label>
+            <div class="input-with-btn">
+              <input id="fromInput" placeholder="Any city or town e.g. Bolpur" autocomplete="off" required />
+              <button type="button" class="mini-btn" id="fromLocBtn" title="Use my location" aria-label="Use my current location">📍</button>
+            </div>
+          </div>
+          <button type="button" class="swap-btn" id="swapBtn" title="Swap">⇄</button>
+          <div class="field">
+            <label for="toInput">📍 To</label>
+            <div class="input-with-btn">
+              <input id="toInput" placeholder="Where to? Any of 7,800+ towns" autocomplete="off" required />
+              <button type="button" class="mini-btn" data-action="surprise" title="Let AI pick">🎲</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="startDate">📅 Trip dates</label>
+            <div class="date-pair">
+              <label class="dp"><small>Start</small><input type="date" id="startDate" required /></label>
+              <span class="dp-arrow" aria-hidden="true">→</span>
+              <label class="dp"><small>Till</small><input type="date" id="endDate" required aria-label="Trip end date" /></label>
+            </div>
+          </div>
+          <div class="field">
+            <label>🗓️ Days</label>
+            <div class="stepper" data-target="days"><button type="button" data-d="-1">−</button><output id="daysOut">4</output><button type="button" data-d="1">+</button></div>
+          </div>
+          <div class="field">
+            <label>👨‍👩‍👧 Travellers</label>
+            <div class="pax">
+              <div class="stepper sm" data-target="adults"><span>Adults</span><button type="button" data-d="-1">−</button><input id="adultsOut" class="step-in" type="number" min="1" step="1" inputmode="numeric" value="2" aria-label="Adults" /><button type="button" data-d="1">+</button></div>
+              <div class="stepper sm" data-target="kids"><span>Kids</span><button type="button" data-d="-1">−</button><input id="kidsOut" class="step-in" type="number" min="0" step="1" inputmode="numeric" value="0" aria-label="Kids" /><button type="button" data-d="1">+</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field budget-field">
+          <div class="budget-top">
+            <label for="budget">💰 Total budget</label>
+            <div class="budget-val"><span id="budgetVal">₹20,000</span><small id="budgetPP">₹10,000 / person</small></div>
+          </div>
+          <input type="range" id="budget" min="3000" max="200000" step="500" value="20000" />
+          <div class="budget-labels"><span>🎒 Shoestring</span><span>💡 Smart</span><span>🛋️ Comfort</span><span>👑 Splurge</span></div>
+        </div>
+
+        <div class="field">
+          <label>🧳 Travel style</label>
+          <div class="seg" id="styleSeg">
+            <button type="button" data-v="backpacker">🎒 Backpacker</button>
+            <button type="button" data-v="balanced" class="on">⚖️ Balanced</button>
+            <button type="button" data-v="comfort">🛋️ Comfort</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>❤️ Interests <small class="muted">(pick any)</small></label>
+          <div class="chips" id="interestChips">
+            <button type="button" data-v="beach">🏝️ Beaches</button>
+            <button type="button" data-v="mountains">⛰️ Mountains</button>
+            <button type="button" data-v="heritage">🏛️ Heritage</button>
+            <button type="button" data-v="spiritual">🛕 Spiritual</button>
+            <button type="button" data-v="food">🍛 Food</button>
+            <button type="button" data-v="adventure">🧗 Adventure</button>
+            <button type="button" data-v="nature">🌿 Nature</button>
+            <button type="button" data-v="culture">🎭 Culture</button>
+            <button type="button" data-v="shopping">🛍️ Shopping</button>
+            <button type="button" data-v="nightlife">🌃 Nightlife</button>
+          </div>
+        </div>
+
+        <div class="form-foot">
+          <button type="submit" class="btn btn-primary btn-lg shine" id="planBtn">✨ Generate my trip plan</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============ RESULTS ============ -->
+    <section class="section results" id="results" hidden>
+      <div class="trip-banner" id="tripBanner"></div>
+
+      <div class="season-alert" id="seasonAlert"></div>
+
+      <div class="budget-grid">
+        <div class="glass budget-card">
+          <h3>Budget breakdown</h3>
+          <div class="donut-wrap">
+            <svg viewBox="0 0 200 200" class="donut" id="donut"></svg>
+            <div class="donut-center"><small>Total</small><b id="donutTotal">₹0</b><span id="donutPP"></span></div>
+          </div>
+          <ul class="legend" id="legend"></ul>
+        </div>
+        <div class="glass budget-card">
+          <h3>Budget meter</h3>
+          <div class="meter"><div class="meter-fill" id="meterFill"></div><div class="meter-mark" id="meterMark"></div></div>
+          <div class="meter-text" id="meterText"></div>
+          <div class="save-box" id="saveBox"></div>
+          <div class="trip-actions">
+            <button class="btn btn-ghost" id="saveTripBtn">💾 Save trip</button>
+            <button class="btn btn-ghost" id="printBtn">📄 Download PDF</button>
+            <button class="btn btn-ghost" id="shareBtn">📲 Share on WhatsApp</button>
+            <button class="btn btn-ghost" id="regenBtn">🔁 Regenerate</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs" id="tabs" role="tablist">
+        <button class="tab on" data-tab="itinerary">🗺️ Itinerary</button>
+        <button class="tab" data-tab="transport">🚆 Getting there</button>
+        <button class="tab" data-tab="map">🗺️ Route Map</button>
+        <button class="tab" data-tab="stays">🏨 Stays</button>
+        <button class="tab" data-tab="food">🍛 Food</button>
+        <button class="tab" data-tab="tips">🎒 Pack &amp; Tips</button>
+        <span class="tab-ink" id="tabInk"></span>
+      </div>
+      <div class="tab-panels">
+        <div class="tab-panel on" id="tab-itinerary"></div>
+        <div class="tab-panel" id="tab-transport"></div>
+        <div class="tab-panel" id="tab-map">
+          <div class="map-toolbar">
+            <div class="map-summary" id="mapSummary">Pick a trip above to see the route</div>
+            <div class="map-toggles">
+              <label class="map-toggle"><input type="checkbox" data-layer="fuel" checked /> ⛽ Fuel</label>
+              <label class="map-toggle"><input type="checkbox" data-layer="toll" checked /> 🛑 Toll gates</label>
+              <label class="map-toggle"><input type="checkbox" data-layer="pitstop" checked /> 🧭 Pit stops</label>
+              <span class="map-sep" aria-hidden="true"></span>
+              <label class="map-toggle secondary"><input type="checkbox" data-layer="hotels" /> 🏨 Hotels</label>
+              <label class="map-toggle secondary"><input type="checkbox" data-layer="restaurants" /> 🍽️ Restaurants</label>
+            </div>
+          </div>
+          <div class="map-canvas-wrap">
+            <div id="routeMapCanvas" class="map-canvas"></div>
+            <div class="map-state" id="mapState" hidden></div>
+          </div>
+          <p class="map-note muted">Pit stops &amp; toll plazas are approximate points along the driving route — always confirm exact tolls on your FASTag/NHAI app. Fuel stations are live from Google Places; turn on Hotels / Restaurants to see them too.</p>
+        </div>
+        <div class="tab-panel" id="tab-stays"></div>
+        <div class="tab-panel" id="tab-food"></div>
+        <div class="tab-panel" id="tab-tips"></div>
+      </div>
+    </section>
+
+    <!-- ============ EXPLORE ============ -->
+    <section class="section" id="explore">
+      <div class="section-head reveal">
+        <span class="eyebrow">Get inspired</span>
+        <h2>Explore <span class="grad-text">Bharat</span></h2>
+        <p class="muted">Prices are per person for 4 days, from your city, the budget way.</p>
+      </div>
+      <div class="explore-bar reveal">
+        <input type="search" id="exploreSearch" placeholder="🔍 Search destinations or states…" />
+        <div class="chips" id="exploreFilters">
+          <button data-v="all" class="on">All</button>
+          <button data-v="beach">🏝️ Beach</button>
+          <button data-v="mountains">⛰️ Hills</button>
+          <button data-v="heritage">🏛️ Heritage</button>
+          <button data-v="spiritual">🛕 Spiritual</button>
+          <button data-v="adventure">🧗 Adventure</button>
+          <button data-v="food">🍛 Food</button>
+          <button data-v="inseason">☀️ In season now</button>
+        </div>
+      </div>
+      <div class="dest-grid" id="destGrid"></div>
+    </section>
+
+    <!-- ============ ALL OF BHARAT ============ -->
+    <section class="section" id="bharat">
+      <div class="section-head reveal">
+        <span class="eyebrow">Every state · every city · every town</span>
+        <h2>All of <span class="grad-text">Bharat</span> <span class="flag bh-flag" aria-hidden="true"></span></h2>
+        <p class="muted">YatraIQ can plan a trip from or to any town in all 28 states and 8 Union Territories of India, using the official Census of India 2011 town list.</p>
+      </div>
+      <div class="bh-stats reveal">
+        <div class="bh-stat"><b data-count="4041">0</b><span>Total Statutory Towns</span><small>Municipal corporations, municipalities, cantonments &amp; nagar panchayats</small></div>
+        <div class="bh-stat"><b data-count="3894">0</b><span>Total Census Towns</span><small>5,000+ people, 400+/km² and 75%+ men in non-farm work</small></div>
+        <div class="bh-stat hl"><b data-count="7935">0</b><span>Towns in India</span><small>Census of India 2011, official total</small></div>
+        <div class="bh-stat"><b data-count="36">0</b><span>States &amp; UTs</span><small>28 states + 8 Union Territories, all covered</small></div>
+      </div>
+      <div class="bh-search reveal">
+        <input type="search" id="bhSearch" placeholder="🔍 Find any town, city or district in India…" autocomplete="off" />
+        <div class="bh-results" id="bhResults"></div>
+      </div>
+      <div class="bh-grid" id="bhGrid"></div>
+      <p class="bh-note muted" id="bhNote"></p>
+    </section>
+
+    <!-- ============ HOW IT WORKS ============ -->
+    <section class="section how">
+      <div class="section-head reveal"><span class="eyebrow">Why YatraIQ</span><h2>Smart, simple, <span class="grad-text">sasta</span></h2></div>
+      <div class="how-grid">
+        <div class="how-card glass reveal"><span>🧠</span><h3>AI picks the combo</h3><p>We compare Sleeper, 3AC, AC buses, flights &amp; ferries and pick what fits your budget best.</p></div>
+        <div class="how-card glass reveal"><span>🗺️</span><h3>Hour-by-hour plan</h3><p>Every day planned around sunrise points, free entries, local food &amp; insider hacks.</p></div>
+        <div class="how-card glass reveal"><span>🎟️</span><h3>Book in one tap</h3><p>Seats, berths and rooms with instant e-tickets &amp; QR. Pay with UPI.</p></div>
+        <div class="how-card glass reveal"><span><i class="flag flag-lg"></i></span><h3>Built for Bharat</h3><p>Rupee pricing, IRCTC tips and a 7,900+ town directory, tuned for every corner of India.</p></div>
+        <div class="how-card glass reveal"><span>🧭</span><h3>Full route map, pit stops &amp; tolls</h3><p>A live Google Map for every From → To, with fuel stations, toll gates and pit stops marked out. Hotels &amp; restaurants show up only if you switch them on.</p></div>
+        <div class="how-card glass reveal"><span>📍</span><h3>One tap, fresh every time</h3><p>Allow location once and we fill in your starting city. Spin Surprise Me for a genuinely new, budget-fit set of destinations on every spin.</p></div>
+        <div class="how-card glass reveal"><span>🛰️</span><h3>Live GPS &amp; nearby help</h3><p>Track your live position, trail and speed on the map, with nearby hospitals, fuel pumps &amp; police stations a tap away.</p></div>
+        <div class="how-card glass reveal"><span>🚨</span><h3>Safety, culture &amp; fair prices</h3><p>One-tap SOS with live local advisories, state-by-state etiquette &amp; phrases you can hear aloud, and a negotiator for fair local prices.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" id="footer">
+    <!-- Background video: 25-second loop cut from assets/india_video.mp4 (original kept as fallback) -->
+    <div class="foot-video" aria-hidden="true">
+      <video id="footVideo" muted loop playsinline preload="none" poster="assets/india_video_poster.jpg">
+        <source data-src="assets/india_video_loop.webm" type="video/webm" />
+        <source data-src="assets/india_video.mp4" type="video/mp4" />
+      </video>
+    </div>
+    <div class="foot-cta">
+      <div>
+        <h3>Ready for your next yatra?</h3>
+        <p>Tell us where, when and your budget. We’ll plan the trains, stays, food and every day of the trip.</p>
+      </div>
+      <div class="foot-cta-btns">
+        <a href="#top" class="btn btn-primary" data-jump="quick">✨ Plan my trip</a>
+        <a href="#" class="btn btn-onforest" data-action="surprise">🎡 Surprise me</a>
+      </div>
+    </div>
+
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <div class="foot-logo"><img src="assets/logo-mark.png" alt="" class="logo-mark" /><span class="logo-text">Yatra<b>IQ</b></span></div>
+        <p>Budget trip plans for every corner of Bharat <i class="flag"></i>, from big cities to the smallest census town.</p>
+        <ul class="foot-stats">
+          <li><b>4,041</b> statutory towns</li>
+          <li><b>3,894</b> census towns</li>
+          <li><b>36</b> states &amp; UTs</li>
+        </ul>
+      </div>
+      <div><h4>Plan</h4><a href="#top" data-jump="quick">Quick trip search</a><a href="#planner">Full trip planner</a><a href="#" data-action="surprise">Surprise me wheel</a><a href="#" data-action="mytrips">My trips &amp; tickets</a><a href="#deals">Deals &amp; coupons</a></div>
+      <div><h4>Popular destinations</h4><a href="#planner" data-dest="goa">Goa</a><a href="#planner" data-dest="manali">Manali</a><a href="#planner" data-dest="jaipur">Jaipur</a><a href="#planner" data-dest="varanasi">Varanasi</a><a href="#planner" data-dest="darjeeling">Darjeeling</a><a href="#planner" data-dest="leh">Leh-Ladakh</a><a href="#planner" data-dest="andaman">Andaman Islands</a><a href="#planner" data-dest="munnar">Munnar</a></div>
+      <div><h4>Explore by state</h4><a href="#bharat" data-state-name="Rajasthan">Rajasthan</a><a href="#bharat" data-state-name="Kerala">Kerala</a><a href="#bharat" data-state-name="Himachal Pradesh">Himachal Pradesh</a><a href="#bharat" data-state-name="West Bengal">West Bengal</a><a href="#bharat" data-state-name="Uttarakhand">Uttarakhand</a><a href="#bharat" data-state-name="Tamil Nadu">Tamil Nadu</a><a href="#bharat" data-state-name="Maharashtra">Maharashtra</a><a href="#bharat" data-state-name="Sikkim">Sikkim</a><a href="#bharat" class="foot-more">All 36 states &amp; UTs →</a></div>
+      <div><h4>Travel help</h4><a href="#" id="footEmergency">Emergency numbers</a><a href="https://www.irctc.co.in/" target="_blank" rel="noopener">IRCTC train booking&nbsp;↗</a><a href="https://www.incredibleindia.gov.in/" target="_blank" rel="noopener">Incredible India&nbsp;↗</a><a href="#" id="themeLink">Day / evening theme</a></div>
+      <div><h4>Good to know</h4><a href="#" id="photoCredits">Photo credits</a><a href="https://www.geonames.org/" target="_blank" rel="noopener" title="GeoNames, licensed CC BY 4.0">GeoNames map&nbsp;data&nbsp;↗</a><a href="#bharat">Census 2011 towns</a><p class="foot-small">Fares and timings are smart estimates. Bookings in this app are a demo: no real payment is taken and tickets are not valid for travel.</p></div>
+    </div>
+
+    <div class="foot-bottom">
+      <span>© 2026 YatraIQ · Made in India with ❤️ for every curious musafir.</span>
+      <span>Always confirm on IRCTC, airline and hotel sites before you travel.</span>
+      <a href="#top" class="foot-top" aria-label="Back to top">↑ Back to top</a>
+    </div>
+  </footer>
+
+  <!-- ============ LOADER (AI thinking) ============ -->
+  <div class="overlay" id="aiLoader" hidden>
+    <div class="loader-card">
+      <div class="loader-route">
+        <svg class="route" viewBox="0 0 260 74" aria-hidden="true"><path class="route-base" d="M22 56 C 84 -6, 176 -6, 238 56" /><path class="route-line" d="M22 56 C 84 -6, 176 -6, 238 56" pathLength="100" /><circle class="route-pin" cx="22" cy="56" r="6" /><circle class="route-pin end" cx="238" cy="56" r="6" /><circle class="route-dot" r="5"><animateMotion dur="2.4s" repeatCount="indefinite" path="M22 56 C 84 -6, 176 -6, 238 56" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".55 0 .45 1" /></circle></svg>
+        <div class="route-labels"><span id="loaderFrom">Home</span><span id="loaderTo">Destination</span></div>
+      </div>
+      <h3 id="loaderTitle">Planning your yatra…</h3>
+      <ul class="loader-steps" id="loaderSteps"></ul>
+      <div class="loader-bar"><i id="loaderBar"></i></div>
+    </div>
+  </div>
+
+  <!-- ============ GENERIC MODAL ============ -->
+  <div class="overlay" id="modal" hidden>
+    <div class="modal glass" role="dialog" aria-modal="true">
+      <button class="modal-x" data-close aria-label="Close">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- ============ MY TRIPS DRAWER ============ -->
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head"><h3>🧳 My Trips</h3><button class="icon-btn" data-close-drawer>✕</button></div>
+    <div class="drawer-tabs"><button class="on" data-dt="bookings">🎟️ Bookings</button><button data-dt="saved">💾 Saved plans</button></div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+  <div class="drawer-scrim" id="drawerScrim"></div>
+
+  <div class="toasts" id="toasts"></div>
+  <canvas id="confetti" class="confetti"></canvas>
+  <div id="printArea" class="print-area"></div>
+
+  <script src="js/data.js?v=dates4"></script>
+  <script src="js/scenes.js?v=dates4"></script>
+  <script src="js/photos.js?v=dates4"></script>
+  <script src="js/placephoto.js?v=dates4"></script>
+  <script src="js/towns.js?v=dates4"></script>
+  <script src="js/bharat.js?v=dates4"></script>
+  <script src="js/engine.js?v=dates4"></script>
+  <script src="js/effects.js?v=dates4"></script>
+  <script src="js/booking.js?v=dates4"></script>
+  <script src="js/config.js?v=dates4"></script>
+  <script src="js/map.js?v=dates4"></script>
+  <script src="js/app.js?v=dates4"></script>
+  <script src="js/bharat-ui.js?v=dates4"></script>
+  <script src="js/home.js?v=dates4"></script>
+  <script src="js/tools-data.js?v=dates4"></script>
+  <script src="js/tools.js?v=dates4"></script>
+</body>
+</html>
