@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Outfit:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&family=Noto+Sans+Bengali:wght@600&family=Noto+Sans+Devanagari:wght@600&family=Noto+Sans+Tamil:wght@600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=map3" />
+  <link rel="stylesheet" href="css/style.css?v=ss1" />
 </head>
 <body>
   <!-- ============ INDIA-ONLY GATE ============ -->
@@ -59,26 +59,15 @@
         <h1 class="hero-title">Bharat ghoomo,<br /><em>budget mein.</em></h1>
         <p class="hero-sub">Plan the whole trip in one go: trains, buses, flights, stays, food and a day-by-day itinerary, at the lowest smart price. Works for any of India’s 7,900+ towns.</p>
 
-        <form class="quick" id="quickForm" autocomplete="off">
-          <label class="q-f"><span>From</span><input id="qFrom" placeholder="Your city or town" /></label>
-          <label class="q-f"><span>To</span><input id="qTo" placeholder="Anywhere in India" /></label>
-          <label class="q-f q-sm q-date"><span>Start</span><input type="date" id="qDate" aria-label="Trip start date" /></label>
-          <label class="q-f q-sm q-date"><span>Till</span><input type="date" id="qEnd" aria-label="Trip end date" /></label>
-          <label class="q-f q-sm q-pax"><span>Travellers</span>
-            <input id="qPax" type="number" min="1" step="1" inputmode="numeric" value="2" aria-label="Number of travellers" /></label>
-          <label class="q-f q-sm q-budget"><span>Budget</span>
-            <select id="qBudget"><option value="10000">Up to ₹10,000</option><option value="20000" selected>Up to ₹20,000</option><option value="40000">Up to ₹40,000</option><option value="75000">Up to ₹75,000</option><option value="150000">Up to ₹1.5 lakh</option></select></label>
-          <button type="submit" class="q-go" aria-label="Plan my trip"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
-        </form>
         <p class="hero-meta"><b data-count="7935" id="statDest">0</b> towns · <b data-count="36" id="statOrig">0</b> states &amp; UTs · up to <b data-count="40" data-suffix="%">0</b> cheaper than packages</p>
       </div>
 
       <div class="feature-row">
-        <a href="#explore" class="feature reveal" id="featHills" data-scene="mountains" data-photo="mcleodganj">
+        <a href="#explore" class="feature reveal" id="featHills" data-scene="mountains" data-photo="mcleodganj" data-slides="mcleodganj,manali,shimla,leh,gangtok,kasol">
           <h3>More mountains.<br />More memories.</h3>
           <span class="btn btn-light btn-sm">Get inspired</span>
         </a>
-        <a href="#" class="feature reveal" data-action="surprise" data-scene="rails" data-photo="darjeeling">
+        <a href="#" class="feature reveal" data-action="surprise" data-scene="rails" data-photo="darjeeling" data-slides="darjeeling,ooty,mumbai,kolkata,delhi">
           <h3>Find your freedom<br />on the rails.</h3>
           <span class="btn btn-light btn-sm">Spin &amp; surprise me</span>
         </a>
@@ -91,17 +80,12 @@
         <h2>Exclusive deals</h2>
         <a href="#planner" class="link-more">Plan a trip →</a>
       </div>
-      <div class="chips deal-chips reveal" id="dealChips">
-        <button data-v="all" class="on">All</button>
-        <button data-v="train">🚆 Trains</button>
-        <button data-v="hotel">🏨 Stays</button>
-        <button data-v="flight">✈️ Flights</button>
-        <button data-v="student">🎓 Students</button>
-      </div>
-      <div class="deal-grid" id="dealGrid">
-        <div class="deal reveal" data-cat="train hotel flight" data-scene="beach" data-photo="andaman"><small>Welcome offer</small><h3>PEHLI YATRA<br />₹100 OFF</h3><p>On your first booking of any kind.</p><button class="deal-code" data-code="PEHLIYATRA">PEHLIYATRA ⧉</button></div>
-        <div class="deal reveal" data-cat="train student" data-scene="snow" data-photo="manali"><small>For students</small><h3>Student special<br />₹150 off</h3><p>Show your college ID while travelling.</p><button class="deal-code" data-code="STUDENT">STUDENT ⧉</button></div>
-        <div class="deal reveal" data-cat="flight hotel train" data-scene="city" data-photo="kolkata"><small>Every booking</small><h3>Get flat<br />10% off</h3><p>Up to ₹500 off trains, flights and stays.</p><button class="deal-code" data-code="BHARAT10">BHARAT10 ⧉</button></div>
+      <div class="chips deal-chips reveal" id="dealChips"></div>
+      <div class="deal-grid" id="dealGrid"></div>
+      <div class="partners reveal" id="dealPartners">
+        <h3>Check live offers on the official sites</h3>
+        <p class="muted">Prices and offers change by the hour. These links go to each company’s own website; we don’t run or guarantee their offers.</p>
+        <div class="partner-grid"><a class="partner" href="https://www.irctc.co.in/" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=irctctourism.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'I'}))" /><span class="pt-body"><b>IRCTC</b><small>Official railway ticketing</small></span><span class="pt-go">Visit ↗</span></a><a class="partner" href="https://www.irctctourism.com/" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=irctctourism.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'I'}))" /><span class="pt-body"><b>IRCTC Tourism</b><small>Tour packages and offers</small></span><span class="pt-go">Visit ↗</span></a><a class="partner" href="https://www.makemytrip.com/" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=makemytrip.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'M'}))" /><span class="pt-body"><b>MakeMyTrip</b><small>Flights, hotels, buses</small></span><span class="pt-go">Visit ↗</span></a><a class="partner" href="https://www.goibibo.com/offers/" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=goibibo.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'G'}))" /><span class="pt-body"><b>Goibibo</b><small>Flights, hotels, buses</small></span><span class="pt-go">All offers ↗</span></a><a class="partner" href="https://www.cleartrip.com/all-offers/" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=cleartrip.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'C'}))" /><span class="pt-body"><b>Cleartrip</b><small>Flights and hotels</small></span><span class="pt-go">All offers ↗</span></a><a class="partner" href="https://www.ixigo.com/offers" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=ixigo.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'I'}))" /><span class="pt-body"><b>ixigo</b><small>Trains, flights, buses</small></span><span class="pt-go">All offers ↗</span></a><a class="partner" href="https://www.easemytrip.com/offers/" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=easemytrip.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'E'}))" /><span class="pt-body"><b>EaseMyTrip</b><small>Flights, hotels, trains</small></span><span class="pt-go">All offers ↗</span></a><a class="partner" href="https://www.redbus.in/" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=redbus.in&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'R'}))" /><span class="pt-body"><b>redBus</b><small>Bus tickets</small></span><span class="pt-go">Visit ↗</span></a><a class="partner" href="https://www.agoda.com/deals" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=agoda.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'A'}))" /><span class="pt-body"><b>Agoda</b><small>Hotel deals</small></span><span class="pt-go">All deals ↗</span></a><a class="partner" href="https://www.yatra.com/" target="_blank" rel="noopener noreferrer"><img class="pt-logo" src="https://www.google.com/s2/favicons?domain=yatra.com&amp;sz=128" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'pt-logo pt-init',textContent:'Y'}))" /><span class="pt-body"><b>Yatra</b><small>Flights, hotels, holidays</small></span><span class="pt-go">Visit ↗</span></a></div>
       </div>
     </section>
 
@@ -382,21 +366,23 @@
   <canvas id="confetti" class="confetti"></canvas>
   <div id="printArea" class="print-area"></div>
 
-  <script src="js/data.js?v=map3"></script>
-  <script src="js/scenes.js?v=map3"></script>
-  <script src="js/photos.js?v=map3"></script>
-  <script src="js/placephoto.js?v=map3"></script>
-  <script src="js/towns.js?v=map3"></script>
-  <script src="js/bharat.js?v=map3"></script>
-  <script src="js/engine.js?v=map3"></script>
-  <script src="js/effects.js?v=map3"></script>
-  <script src="js/booking.js?v=map3"></script>
-  <script src="js/config.js?v=map3"></script>
-  <script src="js/map.js?v=map3"></script>
-  <script src="js/app.js?v=map3"></script>
-  <script src="js/bharat-ui.js?v=map3"></script>
-  <script src="js/home.js?v=map3"></script>
-  <script src="js/tools-data.js?v=map3"></script>
-  <script src="js/tools.js?v=map3"></script>
+  <script src="js/data.js?v=ss1"></script>
+  <script src="js/scenes.js?v=ss1"></script>
+  <script src="js/photos.js?v=ss1"></script>
+  <script src="js/placephoto.js?v=ss1"></script>
+  <script src="js/towns.js?v=ss1"></script>
+  <script src="js/bharat.js?v=ss1"></script>
+  <script src="js/engine.js?v=ss1"></script>
+  <script src="js/effects.js?v=ss1"></script>
+  <script src="js/booking.js?v=ss1"></script>
+  <script src="js/config.js?v=ss1"></script>
+  <script src="js/map.js?v=ss1"></script>
+  <script src="js/clock.js?v=ss1"></script>
+  <script src="js/deals.js?v=ss1"></script>
+  <script src="js/app.js?v=ss1"></script>
+  <script src="js/bharat-ui.js?v=ss1"></script>
+  <script src="js/home.js?v=ss1"></script>
+  <script src="js/tools-data.js?v=ss1"></script>
+  <script src="js/tools.js?v=ss1"></script>
 </body>
 </html>

@@ -7,11 +7,44 @@
   const E = window.Engine;
 
   // ---------- scenic backgrounds ----------
-  $$('[data-scene]').forEach((el) => {
+  $$('[data-scene]:not([data-slides])').forEach((el) => {
     const shade = el.classList.contains('deal') ? 'linear-gradient(180deg, rgba(18,16,12,.15), rgba(18,16,12,.62))' : 'linear-gradient(180deg, rgba(18,16,12,0) 35%, rgba(18,16,12,.6))';
     const ph = window.PHOTOS && PHOTOS[el.dataset.photo];
     el.style.background = `${shade}, ${ph ? `url('${ph.src}') center/cover, ` : ''}${Scene.url(el.dataset.scene, el.dataset.scene + 'home')} center/cover`;
     if (ph) el.title = `Photo: ${ph.subject} by ${ph.author} (${ph.license}, Wikimedia Commons)`;
+  });
+
+  // ---------- feature banners: a slideshow of destination photos (crossfade, auto-advance) ----------
+  $$('.feature[data-slides]').forEach((el, n) => {
+    const slides = el.dataset.slides.split(',').map((k) => ({ k, ph: window.PHOTOS && PHOTOS[k] })).filter((x) => x.ph);
+    if (slides.length < 2) return;
+    const names = window.DATA ? Object.fromEntries(DATA.DESTINATIONS.map((d) => [d.id, d.name])) : {};
+    el.classList.add('slideshow');
+    const wrap = document.createElement('div'); wrap.className = 'fs-slides'; wrap.setAttribute('aria-hidden', 'true');
+    wrap.innerHTML = slides.map((s, i) => `<div class="fs-slide${i === 0 ? ' on' : ''}" data-bg="${s.ph.src}"${i === 0 ? ` style="background-image:url('${s.ph.src}')"` : ''}></div>`).join('') + '<div class="fs-shade"></div>';
+    const cap = document.createElement('span'); cap.className = 'fs-cap';
+    const dots = document.createElement('div'); dots.className = 'fs-dots';
+    dots.innerHTML = slides.map((_, i) => `<button type="button" aria-label="Photo ${i + 1}" class="${i === 0 ? 'on' : ''}"></button>`).join('');
+    el.prepend(wrap); el.append(cap, dots);
+    const els = [...wrap.querySelectorAll('.fs-slide')], dotEls = [...dots.children];
+    let cur = 0, timer = null;
+    const label = (i) => `📍 ${names[slides[i].k] || slides[i].ph.subject}`;
+    const credit = (i) => { const p = slides[i].ph; el.title = `Photo: ${p.subject} by ${p.author} (${p.license}, Wikimedia Commons)`; cap.textContent = label(i); };
+    const show = (i) => {
+      const next = els[i]; if (!next.style.backgroundImage) next.style.backgroundImage = `url('${next.dataset.bg}')`;
+      els[cur].classList.remove('on'); dotEls[cur].classList.remove('on');
+      cur = i; next.classList.add('on'); dotEls[cur].classList.add('on'); credit(cur);
+      const after = els[(cur + 1) % els.length]; if (!after.style.backgroundImage) after.style.backgroundImage = `url('${after.dataset.bg}')`; // preload the next one
+    };
+    const play = () => { stop(); timer = setInterval(() => show((cur + 1) % els.length), 4500 + n * 700); };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+    dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); show(dotEls.indexOf(b)); if (!reduced) play(); });
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    credit(0);
+    if (reduced) return; // still image only; the dots let people browse manually
+    el.addEventListener('mouseenter', stop); el.addEventListener('mouseleave', play);
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : play()));
+    play();
   });
 
   // ---------- photo credits (required by the CC licences) ----------
@@ -25,12 +58,12 @@
 
   // ---------- full-size footer ----------
   $$('[data-jump="quick"]').forEach((a) => a.addEventListener('click', (e) => {
-    e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => $('#qTo').focus({ preventScroll: true }), 600);
+    e.preventDefault(); const pl = $('#planner'); if (pl) pl.scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('#toInput').focus({ preventScroll: true }), 700);
   }));
   $$('.footer [data-dest]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
     const d = E.findDest(a.dataset.dest); if (!d) return;
-    $('#toInput').value = d.name; $('#qTo').value = d.name;
+    $('#toInput').value = d.name;
     $('#planner').scrollIntoView({ behavior: 'smooth' });
     FX.toast(`${d.name} selected. Set your dates and budget!`, d.emoji);
   }));
@@ -61,98 +94,6 @@
     document.addEventListener('visibilitychange', tryPlay); // browsers pause muted video in hidden tabs; resume on return
     fv.addEventListener('ended', () => { fv.currentTime = 0; tryPlay(); }); // recorded WebM has no fixed duration: restart manually
   }
-
-  // ---------- hero quick search ----------
-  const qDate = $('#qDate');
-  const d = new Date(); d.setDate(d.getDate() + 14);
-  qDate.min = new Date().toISOString().slice(0, 10);
-  qDate.value = d.toISOString().slice(0, 10);
-  if (window.BharatUI) { BharatUI.autocomplete($('#qFrom'), 'from'); BharatUI.autocomplete($('#qTo'), 'to'); }
-  const last = JSON.parse(localStorage.getItem('sn_lastform') || 'null');
-  if (last && last.from) $('#qFrom').value = last.from;
-
-  // ---------- keep the hero quick search and the full planner in sync (both ways) ----------
-  // Every value change is mirrored: typing, autocomplete picks, swap button, destination
-  // cards, saved last trip… so a trip can be planned from either form with the same data.
-  const qFrom = $('#qFrom'), qTo = $('#qTo'), qPax = $('#qPax'), qBudget = $('#qBudget'), qEnd = $('#qEnd');
-  const pFrom = $('#fromInput'), pTo = $('#toInput'), pDate = $('#startDate'), pEnd = $('#endDate'), pAdults = $('#adultsOut'), pKids = $('#kidsOut'), pBudget = $('#budget');
-  const IP = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-  const SP = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
-  const desc = (el) => (el.tagName === 'SELECT' ? SP : IP);
-  const raw = (el, v) => { if (desc(el).get.call(el) !== String(v)) desc(el).set.call(el, v); };
-  let syncing = false;
-  const once = (fn) => () => { if (syncing) return; syncing = true; try { fn(); } finally { syncing = false; } };
-  const watch = (el, fn) => {
-    const P = desc(el), run = once(fn);
-    Object.defineProperty(el, 'value', { configurable: true, get() { return P.get.call(this); }, set(v) { P.set.call(this, v); run(); } });
-    el.addEventListener('input', run); el.addEventListener('change', run);
-  };
-  const fire = (el) => el.dispatchEvent(new Event('input'));
-
-  // budget: the quick menu gets an extra "Up to ₹X" choice when the slider is set to an in-between amount
-  function setQuickBudget(v) {
-    v = Math.round(+v) || 0;
-    let opt = [...qBudget.options].find((o) => +o.value === v);
-    if (!opt) {
-      opt = qBudget.querySelector('option[data-custom]') || document.createElement('option');
-      opt.setAttribute('data-custom', ''); opt.value = String(v); opt.textContent = `Up to ${E.inr(v)}`;
-      const after = [...qBudget.options].find((o) => !o.hasAttribute('data-custom') && +o.value > v);
-      if (after) qBudget.insertBefore(opt, after); else qBudget.appendChild(opt);
-    }
-    raw(qBudget, opt.value);
-  }
-  const plannerPax = () => (Math.floor(+pAdults.value) || 1) + (Math.floor(+pKids.value) || 0);
-
-  // quick → planner
-  watch(qFrom, () => raw(pFrom, qFrom.value));
-  watch(qTo, () => raw(pTo, qTo.value));
-  const change = (el) => el.dispatchEvent(new Event('change'));
-  // the planner keeps the trip length when the start moves, and may clamp the end date: copy its result back
-  watch(qDate, () => { if (qDate.value) { raw(pDate, qDate.value); change(pDate); qEnd.min = qDate.value; if (pEnd.value) raw(qEnd, pEnd.value); } });
-  watch(qEnd, () => { if (qEnd.value) { raw(pEnd, qEnd.value); change(pEnd); if (pEnd.value) raw(qEnd, pEnd.value); } });
-  watch(qPax, () => {
-    const total = Math.floor(+qPax.value);
-    if (!(total >= 1)) return; // half-typed / empty: wait
-    let kids = Math.floor(+pKids.value) || 0;
-    if (total - kids < 1) kids = 0; // keep kids only if at least one adult is left
-    raw(pKids, kids); fire(pKids);
-    raw(pAdults, total - kids); fire(pAdults);
-  });
-  qPax.addEventListener('change', () => raw(qPax, plannerPax()));
-  watch(qBudget, () => { raw(pBudget, qBudget.value); fire(pBudget); });
-
-  // planner → quick
-  watch(pFrom, () => raw(qFrom, pFrom.value));
-  watch(pTo, () => raw(qTo, pTo.value));
-  watch(pDate, () => { if (pDate.value) { raw(qDate, pDate.value); qEnd.min = pDate.value; } });
-  watch(pEnd, () => { if (pEnd.value) raw(qEnd, pEnd.value); });
-  watch(pAdults, () => raw(qPax, plannerPax()));
-  watch(pKids, () => raw(qPax, plannerPax()));
-  watch(pBudget, () => setQuickBudget(pBudget.value));
-
-  // starting values: the planner holds the saved last trip
-  syncing = true;
-  if (pFrom.value) raw(qFrom, pFrom.value); else raw(pFrom, qFrom.value);
-  if (pTo.value) raw(qTo, pTo.value); else raw(pTo, qTo.value);
-  raw(pDate, qDate.value);
-  if (pEnd.value) raw(qEnd, pEnd.value);
-  qEnd.min = qDate.value;
-  raw(qPax, plannerPax());
-  setQuickBudget(pBudget.value);
-  syncing = false;
-
-  const flag = (el) => { el.closest('.q-f').classList.add('err'); setTimeout(() => el.closest('.q-f').classList.remove('err'), 1600); };
-  $('#quickForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const from = qFrom.value.trim(), to = qTo.value.trim();
-    if (!E.findOrigin(from)) { flag(qFrom); FX.toast('Where are you starting from? Pick a city or town.', '🛫'); return; }
-    if (!to || !E.findDest(to)) { flag(qTo); FX.toast(to ? `“${to}” isn’t in our list of Indian towns. Try a suggestion.` : 'Where do you want to go?', '📍'); return; }
-    if (!(Math.floor(+qPax.value) >= 1)) { flag(qPax); FX.toast('How many travellers?', '👥'); return; }
-    if (!qDate.value) { flag(qDate); FX.toast('When does your trip start?', '📅'); return; }
-    if (!qEnd.value || qEnd.value < qDate.value) { flag(qEnd); FX.toast('Pick an end date on or after the start date', '📅'); return; }
-    // both forms already hold the same data, so just plan it
-    $('#planForm').requestSubmit();
-  });
 
   // ---------- feature cards ----------
   $('#featHills').addEventListener('click', () => { const f = $('#exploreFilters button[data-v="mountains"]'); if (f) f.click(); });

@@ -1261,6 +1261,16 @@ input[type='range']::-webkit-slider-thumb { background: #fff; border: 3px solid 
   .trip-actions > * { font-size: 0.8rem; }
 }
 
+/* ---------- live clock (bottom-right) ---------- */
+.clock-chip { position: fixed; right: 18px; bottom: 18px; z-index: 300; display: grid; gap: 1px; padding: 9px 16px; border-radius: 16px; background: var(--card); color: var(--text); border: 1px solid var(--border); box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); text-align: right; line-height: 1.2; pointer-events: none; font-variant-numeric: tabular-nums; }
+.clock-chip .clock-time b { font-family: var(--serif); font-weight: 400; font-size: 1.35rem; }
+.clock-chip .clock-time i { font-style: normal; color: var(--muted); font-size: 0.85rem; }
+.clock-chip .clock-time em { font-style: normal; font-weight: 700; font-size: 0.72rem; color: var(--saffron); margin-left: 2px; }
+.clock-chip small { color: var(--muted); font-size: 0.7rem; }
+/* desktop, laptop and iPad only: hidden on phones (portrait, and landscape where the screen is short) */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) { .clock-chip { display: none; } }
+@media print { .clock-chip { display: none; } }
+
 @media print {
   #bharat, .ac-box { display: none !important; }
   body > *:not(#printArea) { display: none !important; }
@@ -1285,3 +1295,66 @@ input[type='range']::-webkit-slider-thumb { background: #fff; border: 3px solid 
 .tab.on, .seg button.on, .drawer-tabs button.on, .day-num, .swap-btn, .badge.ai { color: var(--on-grad); }
 .aurora span { opacity: 0.22; }
 .aurora span:nth-child(2) { background: #6b4a1a; }
+
+/* ---------- live deals feed ---------- */
+.ld-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.ld-status { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.ld-dot { width: 9px; height: 9px; border-radius: 50%; background: #2e7d5b; box-shadow: 0 0 0 0 rgba(46, 125, 91, 0.6); animation: ldPulse 2s infinite; }
+@keyframes ldPulse { 70% { box-shadow: 0 0 0 8px rgba(46, 125, 91, 0); } 100% { box-shadow: 0 0 0 0 rgba(46, 125, 91, 0); } }
+.ld-bar input { flex: 1 1 260px; max-width: 380px; min-width: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; }
+.deal-grid.ld-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.ldeal { display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow); min-height: 190px; }
+.ld-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; font-weight: 700; }
+.ld-cat { padding: 3px 10px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.12); color: var(--saffron); }
+.ld-exp { color: var(--muted); } .ld-exp.soon { color: #d2402f; }
+.ld-merchant { text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); font-weight: 600; font-size: 0.7rem; }
+.ldeal h3 { font-size: 1.15rem; line-height: 1.25; text-transform: none; }
+.ldeal p { font-size: 0.84rem; color: var(--muted); }
+.ld-act { margin-top: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 6px; }
+.ldeal .deal-code.ld-code { margin: 0; background: transparent; color: var(--text); border: 1.5px dashed var(--border); }
+.ldeal .deal-code.ld-code:hover { border-color: var(--saffron); color: var(--saffron); background: transparent; }
+.ld-more, .ld-empty { grid-column: 1 / -1; justify-self: center; }
+@media (max-width: 640px) { .deal-grid.ld-grid { grid-template-columns: 1fr; } .ld-bar input { max-width: none; } }
+
+/* ---------- clickable deal cards + offer details ---------- */
+.deal.clickable, .ldeal.clickable { cursor: pointer; transition: transform 0.25s var(--ease), box-shadow 0.25s; }
+.deal.clickable:hover, .ldeal.clickable:hover { transform: translateY(-3px); }
+.deal.clickable:focus-visible, .ldeal.clickable:focus-visible { outline: 2px solid var(--saffron); outline-offset: 3px; }
+.deal-more { font-size: 0.78rem; font-weight: 700; margin-top: 6px; opacity: 0.9; }
+.ldeal .deal-more { color: var(--saffron); }
+.od-code { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 6px; font-size: 0.85rem; color: var(--muted); }
+.od-code .deal-code { margin: 0; background: transparent; color: var(--text); border: 1.5px dashed var(--saffron); font-size: 0.95rem; }
+.od-h { margin: 16px 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); font-family: inherit; }
+.od-list { padding-left: 20px; display: grid; gap: 6px; }
+.od-desc { white-space: pre-line; }
+.od-img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 14px; margin: 10px 0; }
+.od-note { font-size: 0.8rem; margin-top: 14px; }
+
+/* ---------- official offer sites ---------- */
+.partners { margin-top: 34px; }
+.partners h3 { font-size: 1.25rem; text-transform: none; }
+.partners > p { font-size: 0.86rem; margin: 4px 0 14px; }
+.partner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.partner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); color: var(--text); text-decoration: none; transition: transform 0.25s var(--ease), border-color 0.25s; }
+.partner:hover { transform: translateY(-2px); border-color: var(--saffron); }
+.pt-ico { font-size: 1.4rem; }
+.pt-body { display: grid; min-width: 0; flex: 1; }
+.pt-body small { color: var(--muted); font-size: 0.76rem; }
+.pt-go { font-size: 0.76rem; font-weight: 700; color: var(--saffron); white-space: nowrap; }
+
+#dealChips:empty, #dealGrid:empty { display: none; }
+.pt-logo { width: 36px; height: 36px; flex: none; border-radius: 9px; object-fit: contain; background: #fff; padding: 3px; border: 1px solid var(--border); }
+.pt-logo.pt-init { display: grid; place-items: center; font-weight: 800; color: var(--saffron); font-family: var(--serif); }
+
+/* ---------- feature banners as slideshows ---------- */
+.feature.slideshow { background: #2a2118; isolation: isolate; }
+.fs-slides, .fs-shade, .fs-slide { position: absolute; inset: 0; }
+.fs-slides { z-index: -1; }
+.fs-slide { background-size: cover; background-position: center; opacity: 0; transform: scale(1.06); transition: opacity 1.1s ease, transform 6s ease-out; }
+.fs-slide.on { opacity: 1; transform: scale(1); }
+.fs-shade { background: linear-gradient(180deg, rgba(18, 16, 12, 0) 35%, rgba(18, 16, 12, 0.62)); }
+.fs-cap { position: absolute; right: 18px; bottom: 18px; font-size: 0.74rem; font-weight: 600; color: #fff; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.38); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.fs-dots { position: absolute; top: 16px; right: 16px; display: flex; gap: 6px; }
+.fs-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.5); cursor: pointer; transition: width 0.3s, background 0.3s; }
+.fs-dots button.on { width: 22px; border-radius: 6px; background: #fff; }
+@media (prefers-reduced-motion: reduce) { .fs-slide { transition: none; transform: none; } }

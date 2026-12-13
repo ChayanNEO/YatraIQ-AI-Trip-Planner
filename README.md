@@ -110,3 +110,20 @@ The GPS needs location permission and a secure page: `http://localhost:5500` or 
 ## Important
 
 Fares, timings and availability are realistic **estimates** generated for planning. The booking and payment flow is a **demonstration only**: no money is charged, no real payment details are collected, and the tickets are not valid for travel. Always book on official portals (IRCTC, airline and hotel websites).
+
+## Live deals (Exclusive deals section)
+
+The section shows live offers when a deals API is configured, and falls back to its built-in offers otherwise.
+Browsers can't read deal sites directly, so `api/deals.js` (a Vercel serverless function) calls the provider you choose and keeps the key on the server.
+Set these in Vercel > Project > Settings > Environment Variables:
+
+| Variable | Purpose |
+|---|---|
+| `DEALS_API_URL` | The provider's "list offers/coupons" endpoint (required) |
+| `DEALS_API_KEY` | Your key/token |
+| `DEALS_API_KEY_HEADER` / `DEALS_API_KEY_PREFIX` | How to send it (default `Authorization: Bearer <key>`) |
+| `DEALS_API_KEY_PARAM` | Send the key as a query parameter instead |
+| `DEALS_FIELD_MAP` | JSON mapping the provider's fields to ours, e.g. `{"list":"data.offers","title":"name","url":"link","code":"coupon_code","merchant":"store","expires":"end"}` |
+| `DEALS_TRAVEL_ONLY` | `1` (default) keeps only travel offers; `0` passes everything |
+
+Expired offers are dropped, duplicates removed, and results are cached for 15 minutes. `localhost` with a plain static server has no `/api`, so it shows the built-in offers.
