@@ -254,6 +254,12 @@ input[type='range']::-moz-range-thumb { width: 24px; height: 24px; border-radius
 .chips button { padding: 9px 16px; border-radius: 30px; border: 1px solid var(--border); background: var(--card); font-weight: 500; font-size: 0.92rem; transition: all 0.25s var(--ease); }
 .chips button:hover { transform: translateY(-2px); border-color: var(--saffron); }
 .chips button.on { background: var(--grad-teal); color: #fff; border-color: transparent; transform: scale(1.04); }
+.interests-trigger { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg2); font-size: 1rem; font-weight: 500; text-align: left; transition: border 0.25s, box-shadow 0.25s; }
+.interests-trigger:hover, .interests-trigger:focus-visible { border-color: var(--saffron); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.18); }
+.interests-trigger.has-picks { border-color: var(--saffron); color: var(--text); }
+.interests-trigger-ic { flex-shrink: 0; opacity: 0.6; transition: transform 0.25s; }
+.interests-trigger:hover .interests-trigger-ic { transform: translateX(3px); }
+.interests-modal .chips { margin-top: 6px; }
 .form-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 8px; }
 
 /* ---------- loader ---------- */
@@ -522,6 +528,23 @@ input[type='range']::-moz-range-thumb { width: 24px; height: 24px; border-radius
 .fare-sum { font-size: 0.9rem; color: var(--muted); }
 .fare-sum b { font-size: 1.5rem; color: var(--text); display: block; }
 .demo-note { font-size: 0.78rem; color: var(--gold); padding: 8px 12px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.1); border: 1px dashed rgba(var(--accent-rgb), 0.4); margin-top: 14px; }
+
+/* spots preview modal */
+.pop-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 20px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.pop-badge.most { background: rgba(240, 86, 31, 0.14); color: var(--saffron); }
+.pop-badge.less { background: rgba(46, 125, 91, 0.14); color: var(--green); }
+.spots-list { display: grid; gap: 4px; max-height: 320px; overflow-y: auto; padding-right: 4px; margin-bottom: 8px; }
+.spots-list li { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--border); }
+.spots-list .sp-ico { font-size: 1.2rem; text-align: center; }
+.spots-list .sp-body b { display: block; font-size: 0.92rem; }
+.spots-list .sp-body small { color: var(--muted); font-size: 0.78rem; }
+.prev-subhead { margin: 18px 0 10px; font-size: 1rem; }
+.prev-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.prev-day { padding: 12px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--border); }
+.prev-day h5 { font-size: 0.85rem; color: var(--saffron); margin-bottom: 8px; }
+.prev-day ul { display: grid; gap: 6px; list-style: none; }
+.prev-day li { font-size: 0.82rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.modal.spots-modal .pop-badge { font-size: 0.68rem; padding: 1px 7px; }
 
 /* seat map */
 .seat-legend { display: flex; gap: 16px; font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; flex-wrap: wrap; }
@@ -1166,6 +1189,77 @@ input[type='range']::-webkit-slider-thumb { background: #fff; border: 3px solid 
 .ng-say { padding: 1px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); font-size: 0.8rem; }
 .ng-tips { margin-left: 18px; display: grid; gap: 6px; font-size: 0.88rem; color: var(--muted); line-height: 1.5; }
 @media (max-width: 640px) { .ng-nums { grid-template-columns: 1fr 1fr; } }
+
+.swipe-hint { display: none; }
+/* =========================================================
+   MOBILE POLISH (phones): nothing clipped, shorter page
+   ========================================================= */
+@media (max-width: 640px) {
+  .section { padding-left: 16px; padding-right: 16px; }
+  /* spots preview: badge under the name, one scroll (the modal's), full-width buttons */
+  .spots-list { max-height: none; overflow: visible; padding-right: 0; }
+  .spots-list li { grid-template-columns: 32px 1fr; gap: 8px; padding: 9px 10px; }
+  .spots-list li > .pop-badge { grid-column: 2; justify-self: start; }
+  .prev-days { grid-template-columns: 1fr; }
+  .spots-modal .modal-foot { flex-direction: column-reverse; align-items: stretch; }
+  .spots-modal .modal-foot .btn { width: 100%; justify-content: center; }
+
+  /* planner: dates and travellers get full-width rows so nothing is cut off */
+  .date-pair { flex-direction: column; align-items: stretch; gap: 10px; }
+  .dp-arrow { display: none; }
+  .pax { grid-template-columns: 1fr; }
+  .stepper.sm .step-in { font-size: 1.1rem; }
+
+  /* trip result buttons: two even columns, text never clipped */
+  .trip-actions { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .trip-actions > * { width: 100%; min-width: 0; justify-content: center; white-space: normal; text-align: center; line-height: 1.25; padding-left: 8px; padding-right: 8px; font-size: 0.85rem; }
+  .tabs { top: 70px; }
+
+  /* Destinations: swipeable row instead of 29 stacked cards */
+  #exploreFilters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+  #exploreFilters::-webkit-scrollbar { display: none; }
+  #exploreFilters button { flex: none; }
+  .dest-grid { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 78%; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 14px; overscroll-behavior-x: contain; }
+  .dest-grid::-webkit-scrollbar { display: none; }
+  .dest-grid > * { scroll-snap-align: start; }
+  .swipe-hint { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: 0.78rem; color: var(--muted); }
+
+  /* All of Bharat: compact 2-up stats and state cards */
+  .bh-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bh-stat { padding: 16px 12px !important; }
+  .bh-stat b { font-size: 1.7rem !important; }
+  .bh-stat small { display: none; }
+  .bh-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bh-card { padding: 12px; gap: 4px; }
+  .bh-em { font-size: 1.3rem; }
+  .bh-name { font-size: 0.86rem; line-height: 1.25; }
+  .bh-count { font-size: 0.8rem; }
+  .bh-mini { font-size: 0.68rem; line-height: 1.35; }
+
+  /* Why YatraIQ: swipeable cards */
+  .how-grid { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 74%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 14px; }
+  .how-grid::-webkit-scrollbar { display: none; }
+  .how-card { scroll-snap-align: start; }
+
+  /* modals: title clears the close button, booking rows are compact */
+  .modal { padding: 20px 16px; max-height: 94vh; }
+  .modal h3 { padding-right: 44px; font-size: 1.35rem; line-height: 1.25; }
+  .pax-row { grid-template-columns: 1fr 1fr; }
+  .pax-row .field:first-child { grid-column: 1 / -1; }
+  .sos-top { grid-template-columns: 1fr 1fr; }
+  .sos-call { grid-column: 1 / -1; }
+  .sos-btn { padding: 12px; }
+  .sos-btn small { display: none; }
+
+  /* footer: room for the GPS chip, readable columns */
+  .foot-grid { gap: 22px 16px; }
+  .gps-chip { left: 12px; bottom: 12px; padding: 8px 12px; font-size: 0.8rem; }
+}
+@media (max-width: 380px) {
+  .q-f { padding: 9px 10px; }
+  .bh-grid { grid-template-columns: 1fr 1fr; }
+  .trip-actions > * { font-size: 0.8rem; }
+}
 
 @media print {
   #bharat, .ac-box { display: none !important; }

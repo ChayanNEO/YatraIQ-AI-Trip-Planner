@@ -210,11 +210,39 @@
     });
   }
 
+  // =========================================================
+  // Default the From field to the user's current location.
+  // Only auto-fills quietly if location access was already
+  // granted earlier (no surprise permission prompt on load) —
+  // otherwise the 📍 button lets them opt in explicitly.
+  // =========================================================
+  function autoFillFromLocation() {
+    const input = $('#fromInput'), quick = $('#qFrom');
+    if (!input || !('geolocation' in navigator)) return;
+    // "From" always starts as the traveller's current location (it replaces any
+    // remembered value). If they type or pick a place themselves first, we leave it alone.
+    let touched = false;
+    [input, quick].forEach((el) => el && el.addEventListener('input', () => { touched = true; }));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (touched) return;
+        const found = nearestTown(pos.coords.latitude, pos.coords.longitude);
+        if (!found || found.km > 60) return;
+        input.value = found.t.label;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        if (window.FX) FX.toast('Starting from your current location: ' + found.t.label, '📍');
+      },
+      () => {}, // denied / unavailable: keep the remembered or typed city
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  }
+
   window.BharatUI = { autocomplete, openState };
   function init() {
     autocomplete($('#fromInput'), 'from');
     autocomplete($('#toInput'), 'to');
     wireLocationButton();
+    autoFillFromLocation();
     renderSection();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

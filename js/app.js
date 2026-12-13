@@ -9,6 +9,11 @@
   const PH = window.PHOTOS || {}; // real destination photos (js/photos.js)
   const state = { days: 4, adults: 2, kids: 0, style: 'balanced', interests: new Set(), plan: null, variant: 0 };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const INTEREST_OPTS = [
+    { v: 'beach', label: '🏝️ Beaches' }, { v: 'mountains', label: '⛰️ Mountains' }, { v: 'heritage', label: '🏛️ Heritage' },
+    { v: 'spiritual', label: '🛕 Spiritual' }, { v: 'food', label: '🍛 Food' }, { v: 'adventure', label: '🧗 Adventure' },
+    { v: 'nature', label: '🌿 Nature' }, { v: 'culture', label: '🎭 Culture' }, { v: 'shopping', label: '🛍️ Shopping' }, { v: 'nightlife', label: '🌃 Nightlife' },
+  ];
 
   // =========================================================
   // 1. INDIA-ONLY GATE
@@ -131,8 +136,8 @@
       el.addEventListener('change', () => { el.value = state[k]; });
     });
     $('#budget').addEventListener('input', updateBudgetLabel);
-    $$('#styleSeg button').forEach((b) => b.addEventListener('click', () => { $$('#styleSeg button').forEach((x) => x.classList.toggle('on', x === b)); state.style = b.dataset.v; }));
-    $$('#interestChips button').forEach((b) => b.addEventListener('click', () => { b.classList.toggle('on'); b.classList.contains('on') ? state.interests.add(b.dataset.v) : state.interests.delete(b.dataset.v); }));
+    $('#interestsBtn').addEventListener('click', openInterestsModal);
+    renderInterestsSummary();
     $('#swapBtn').addEventListener('click', () => {
       const f = $('#fromInput'), t = $('#toInput');
       const fromAsDest = E.findDest(f.value), toAsOrigin = E.findOrigin(t.value) || ORIGINS.find((o) => t.value && o.name.toLowerCase().startsWith(t.value.toLowerCase().slice(0, 4)));
@@ -140,8 +145,54 @@
       t.value = fromAsDest ? (fromAsDest.label || fromAsDest.name) : f.value; f.value = toAsOrigin.label || toAsOrigin.name;
     });
     $('#fromInput').addEventListener('change', renderExplore);
-    $('#planForm').addEventListener('submit', (e) => { e.preventDefault(); generate(); });
+    $('#planForm').addEventListener('submit', (e) => { e.preventDefault(); const input = readForm(); if (input) showSpotsPreview(input); });
     updateBudgetLabel();
+  }
+
+  // =========================================================
+  // 4b. SPOTS PREVIEW — show every spot at the destination,
+  //     tagged by popularity, split evenly across days, before
+  //     the full plan (with no repeated places) is generated.
+  // =========================================================
+  function showSpotsPreview(input) {
+    const dest = E.findDest(input.to);
+    const ov = E.spotsOverview(input);
+    if (!dest || !ov) { generate(input); return; }
+    const { all, groups } = ov;
+    const popTag = (p) => p === 'Most visited' ? '<span class="pop-badge most">🔥 Most visited</span>' : p === 'Less visited' ? '<span class="pop-badge less">🌿 Less visited</span>' : '';
+    const rowHTML = (s) => `<li><span class="sp-ico">${esc(E.TAG_ICON[s.tag] || '📍')}</span><div class="sp-body"><b>${esc(s.name)}</b><small>${esc(s.tip)}</small></div>${popTag(s.popularity)}</li>`;
+    const body = Modal.open(`
+      <h3>📍 Spots to explore in ${esc(dest.name)}</h3>
+      <p class="sub">We found <b>${all.length}</b> must-see spot${all.length === 1 ? '' : 's'} here. Every single one gets a slot — spread evenly across your <b>${input.days}-day</b> trip, with nothing repeated.</p>
+      <ul class="spots-list">${all.map(rowHTML).join('')}</ul>
+      <h4 class="prev-subhead">Day-wise split</h4>
+      <div class="prev-days">${groups.map((g, i) => `
+        <div class="prev-day"><h5>Day ${i + 1}</h5>${g.length ? `<ul>${g.map((s) => `<li>${esc(E.TAG_ICON[s.tag] || '📍')} ${esc(s.name)} ${popTag(s.popularity)}</li>`).join('')}</ul>` : '<p class="muted">Free / flexible day</p>'}</div>`).join('')}</div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="prevBack">← Edit trip details</button>
+        <button class="btn btn-primary btn-lg" id="prevGo">✨ Looks good — generate my plan</button>
+      </div>`, { cls: 'wide spots-modal' });
+    body.querySelector('#prevBack').addEventListener('click', () => Modal.close());
+    body.querySelector('#prevGo').addEventListener('click', () => { Modal.close(); generate(input); });
+  }
+  function renderInterestsSummary() {
+    const btn = $('#interestsBtn'), picked = [...state.interests];
+    btn.classList.toggle('has-picks', picked.length > 0);
+    $('#interestsSummary').innerHTML = picked.length
+      ? `${picked.length} picked <small class="muted">${picked.map((v) => INTEREST_OPTS.find((o) => o.v === v).label).join(' · ')}</small>`
+      : `Tap to pick what you’re into <small class="muted">(optional)</small>`;
+  }
+  function openInterestsModal() {
+    const body = Modal.open(`
+      <h3>❤️ What are you into?</h3>
+      <p class="sub">Pick any that apply — we’ll shape your itinerary around them.</p>
+      <div class="chips" id="interestChips">${INTEREST_OPTS.map((o) => `<button type="button" data-v="${o.v}" class="${state.interests.has(o.v) ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+      <div class="modal-foot" style="justify-content:center"><button class="btn btn-primary btn-lg" id="interestsDone">Done</button></div>`, { cls: 'interests-modal' });
+    body.querySelectorAll('#interestChips button').forEach((b) => b.addEventListener('click', () => {
+      b.classList.toggle('on'); b.classList.contains('on') ? state.interests.add(b.dataset.v) : state.interests.delete(b.dataset.v);
+      renderInterestsSummary();
+    }));
+    body.querySelector('#interestsDone').addEventListener('click', () => Modal.close());
   }
   function updateBudgetLabel() {
     const pax = state.adults + state.kids, slider = $('#budget');
@@ -291,7 +342,7 @@
             <div class="day-head"><div><h4>Day ${d.n} · ${esc(d.title)}</h4><small>${dt.toLocaleDateString('en-IN', { weekday: 'long' })}</small></div><span class="chev">▾</span></div>
             <div class="day-slots">${d.slots.map((s) => `
               <div class="slot"><span class="slot-time">${esc(s.time)}</span><span class="slot-icon">${esc(s.icon)}</span>
-              <div><h5>${esc(s.title)}</h5><p>${esc(s.desc)}</p></div>
+              <div><h5>${esc(s.title)}${s.popularity ? ` <span class="pop-badge ${s.popularity === 'Most visited' ? 'most' : 'less'}">${s.popularity === 'Most visited' ? '🔥' : '🌿'} ${esc(s.popularity)}</span>` : ''}</h5><p>${esc(s.desc)}</p></div>
               <span class="slot-cost ${s.cost ? '' : 'free'}">${s.cost ? E.inr(s.cost) : s.tag === 'meal' ? '🍽️' : 'Free'}</span></div>`).join('')}
             </div>
             <div class="day-foot"><span>🎟️ Entry ${E.inr(d.sights)} · 🍛 Meals ~${E.inr(perDayFood)} · 🛺 Local ~${E.inr(perDayLocal)}</span><b>${E.inr(d.sights + perDayFood + perDayLocal)}</b></div>

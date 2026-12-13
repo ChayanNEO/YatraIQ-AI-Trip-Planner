@@ -152,19 +152,166 @@ window.RouteMap = (function () {
     await loadFuel(points, token);
   }
 
+
+  // =========================================================
+  // OpenStreetMap fallback (no API key needed): Leaflet map,
+  // OSRM road route, Overpass for fuel / hotels / restaurants.
+  // Used automatically when no Google Maps key is configured.
+  // =========================================================
+  const osm = { on: false, map: null, route: null, line: null, ends: [], layers: {} };
+  const LAYER_STYLE = {
+    fuel: ['⛽', '#1f4d3f'], toll: ['🛑', '#d2402f'], pitstop: ['🧭', '#c76a1e'], hotels: ['🏨', '#8a7a5c'], restaurants: ['🍽️', '#d9461a'],
+  };
+  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  let leafletP = null;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (leafletP) return leafletP;
+    leafletP = new Promise((ok, bad) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+      const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.async = true;
+      s.onload = () => ok(window.L); s.onerror = () => { leafletP = null; bad(new Error('LEAFLET_FAIL')); };
+      document.head.appendChild(s);
+    });
+    return leafletP;
+  }
+  function osmIcon(emoji, bg) {
+    return L.divIcon({ className: 'rm-pin', html: `<span style="background:${bg}">${emoji}</span>`, iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -14] });
+  }
+  function osmAdd(layer, pos, emoji, bg, title, info) {
+    const m = L.marker([pos.lat, pos.lng], { icon: osmIcon(emoji, bg), title });
+    if (info) m.bindPopup(info);
+    if (layer) osm.layers[layer].addLayer(m); else { m.addTo(osm.map); osm.ends.push(m); }
+    return m;
+  }
+  function osmEnsure() {
+    if (osm.map) return;
+    osm.map = L.map($('#routeMapCanvas'), { zoomControl: true }).setView([22.9, 79], 5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(osm.map);
+    Object.keys(LAYER_STYLE).forEach((k) => { osm.layers[k] = L.layerGroup(); if (isChecked(k)) osm.layers[k].addTo(osm.map); });
+    if (!$('#rmPinCss')) {
+      const st = document.createElement('style'); st.id = 'rmPinCss';
+      st.textContent = '.rm-pin span{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:2px solid #fff;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.35)}.rm-pin{background:none;border:0}';
+      document.head.appendChild(st);
+    }
+  }
+  function osmReset() {
+    if (!osm.map) return;
+    Object.values(osm.layers).forEach((g) => g.clearLayers());
+    if (osm.line) { osm.map.removeLayer(osm.line); osm.line = null; }
+    osm.ends.forEach((m) => osm.map.removeLayer(m)); osm.ends = [];
+  }
+  async function overpass(q) {
+    for (const url of OVERPASS) {
+      const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 14000);
+      try {
+        const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+        if (res.ok) { const j = await res.json(); if (j && Array.isArray(j.elements)) return j; } // a 200 with an error body (busy/banned mirror) → next mirror
+      } catch { /* try next mirror */ } finally { clearTimeout(timer); }
+    }
+    return null;
+  }
+  async function osmPlaces(layer, points, token) {
+    const tag = { fuel: '[amenity=fuel]', hotels: '[tourism~"^(hotel|guest_house|hostel)$"]', restaurants: '[amenity=restaurant]' }[layer];
+    const [emoji, bg] = LAYER_STYLE[layer];
+    const per = layer === 'fuel' ? 2 : 2;
+    const q = `[out:json][timeout:25];(${points.map((p) => `nwr(around:8000,${p.lat.toFixed(4)},${p.lng.toFixed(4)})${tag};`).join('')});out center 80;`;
+    const j = await overpass(q);
+    if (token !== routeToken) return false;
+    if (!j) return osmPlacesNominatim(layer, points, token); // Overpass busy: use Nominatim search instead
+    // keep the nearest few per sample point so the map stays readable
+    const used = new Map(); const seen = new Set();
+    (j.elements || []).forEach((el) => {
+      const lat = el.lat ?? (el.center && el.center.lat), lng = el.lon ?? (el.center && el.center.lon);
+      if (!Number.isFinite(lat) || seen.has(el.id)) return;
+      let bi = 0, bd = Infinity; points.forEach((p, i) => { const d = haversine(p, { lat, lng }); if (d < bd) { bd = d; bi = i; } });
+      if ((used.get(bi) || 0) >= per) return;
+      used.set(bi, (used.get(bi) || 0) + 1); seen.add(el.id);
+      const name = el.tags.name || el.tags['name:en'] || (layer === 'fuel' ? 'Fuel station' : layer === 'hotels' ? 'Stay' : 'Restaurant');
+      osmAdd(layer, { lat, lng }, emoji, bg, name, `<b>${emoji} ${esc(name)}</b>${el.tags.brand ? '<br>' + esc(el.tags.brand) : ''}`);
+    });
+    return true;
+  }
+  // Fallback search (OpenStreetMap Nominatim, max 1 request/second): a few results around each sample point
+  async function osmPlacesNominatim(layer, points, token) {
+    const kw = { fuel: 'fuel station', hotels: 'hotel', restaurants: 'restaurant' }[layer];
+    const [emoji, bg] = LAYER_STYLE[layer];
+    const seen = new Set(); let found = 0;
+    for (const [i, p] of points.entries()) {
+      if (i) await new Promise((r) => setTimeout(r, 1100));
+      if (token !== routeToken) return false;
+      const d = 0.08;
+      let res = [];
+      try { res = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&bounded=1&q=${encodeURIComponent(kw)}&viewbox=${p.lng - d},${p.lat + d},${p.lng + d},${p.lat - d}`)).json(); } catch { /* skip this point */ }
+      (res || []).forEach((x) => {
+        if (seen.has(x.place_id)) return; seen.add(x.place_id);
+        const name = (x.name || x.display_name || kw).split(',')[0];
+        osmAdd(layer, { lat: +x.lat, lng: +x.lon }, emoji, bg, name, `<b>${emoji} ${esc(name)}</b>`); found++;
+      });
+    }
+    return found > 0;
+  }
+  async function osmRender(origin, dest, token) {
+    await loadLeaflet();
+    if (token !== routeToken) return;
+    osm.on = true;
+    osmEnsure(); osmReset();
+    requestAnimationFrame(() => osm.map.invalidateSize());
+    const o = { lat: origin.lat, lng: origin.lng }, d = { lat: dest.lat, lng: dest.lng };
+    osmAdd(null, o, '🛫', '#1f4d3f', origin.name, `<b>🛫 ${esc(origin.name)}</b>`);
+    osmAdd(null, d, '📍', '#d9461a', dest.name, `<b>📍 ${esc(dest.name)}</b>`);
+    osm.map.fitBounds([[o.lat, o.lng], [d.lat, d.lng]], { padding: [50, 50] });
+    setState('loading', 'Calculating driving route…');
+    let route = null;
+    try {
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${d.lng},${d.lat}?overview=full&geometries=geojson`);
+      const j = await r.json();
+      if (j.code === 'Ok' && j.routes && j.routes[0]) route = j.routes[0];
+    } catch { /* straight line below */ }
+    if (token !== routeToken) return;
+    if (!route) {
+      osm.line = L.polyline([[o.lat, o.lng], [d.lat, d.lng]], { color: '#d9461a', weight: 3, opacity: 0.7, dashArray: '8 8' }).addTo(osm.map);
+      setSummary(`<b>${esc(origin.name)} → ${esc(dest.name)}</b> · no drivable road route found (likely island/ferry or flight-only), so this is a straight-line path. Pit stops, fuel &amp; toll gates need an actual road route, so they aren’t shown for this leg.`);
+      clearState(); return;
+    }
+    const path = route.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
+    osm.line = L.polyline(path.map((p) => [p.lat, p.lng]), { color: '#d9461a', weight: 5, opacity: 0.85 }).addTo(osm.map);
+    osm.map.invalidateSize();
+    osm.map.fitBounds(osm.line.getBounds(), { padding: [40, 40] });
+    const km = route.distance / 1000, mins = Math.round(route.duration / 60);
+    const dur = mins >= 60 ? `${Math.floor(mins / 60)} hr ${mins % 60} min` : `${mins} min`;
+    setSummary(`<b>${esc(origin.name)} → ${esc(dest.name)}</b> · 🛣️ ${Math.round(km).toLocaleString('en-IN')} km · ⏱️ ${dur} by road`);
+    const count = Math.max(2, Math.min(10, Math.round(km / 120)));
+    lastPoints = sampleEven(path, count);
+    lastPoints.forEach((pt, i) => {
+      if (i % 2 === 0) osmAdd('pitstop', pt, '🧭', '#c76a1e', 'Suggested pit stop', `<b>🧭 Suggested pit stop</b><br>~${pt.distKm} km into the drive`);
+      else osmAdd('toll', pt, '🛑', '#d2402f', 'Toll plaza (approx.)', `<b>🛑 Toll plaza (approx. location)</b><br>~${pt.distKm} km in · confirm exact fare on FASTag/NHAI app`);
+    });
+    clearState();
+    if (lastPoints.length) {
+      setState('loading', 'Finding fuel stations…');
+      const ok = await osmPlaces('fuel', lastPoints, token);
+      if (token !== routeToken) return;
+      if (ok) clearState(); else setState('error', 'Fuel stations are busy to load right now — the route, pit stops and toll gates are shown.');
+      if (!ok) setTimeout(() => { if (token === routeToken) clearState(); }, 5000);
+    }
+  }
+
   // ---------- toggles ----------
   function bindToggles() {
     $$('#tab-map [data-layer]').forEach((cb) => cb.addEventListener('change', async () => {
       const layer = cb.dataset.layer;
-      if (!map) return;
+      if (!map && !osm.on) return;
       if (cb.checked && ['hotels', 'restaurants'].includes(layer) && !loadedSecondary[layer]) {
         const token = routeToken;
         setState('loading', `Finding ${layer}…`);
-        await loadSecondary(layer, lastPoints, token);
+        let ok = true;
+        if (osm.on) ok = await osmPlaces(layer, lastPoints, token); else await loadSecondary(layer, lastPoints, token);
         if (token !== routeToken) return;
-        loadedSecondary[layer] = true;
-        clearState();
+        loadedSecondary[layer] = ok;
+        if (ok) clearState(); else { setState('error', `Couldn’t load ${layer} right now — tick the box again to retry.`); setTimeout(() => { if (token === routeToken) clearState(); }, 4000); }
       }
+      if (osm.on) { const g = osm.layers[layer]; if (g) { if (cb.checked) g.addTo(osm.map); else osm.map.removeLayer(g); } return; }
       markers[layer].forEach((m) => m.setVisible(cb.checked));
     }));
   }
@@ -175,6 +322,7 @@ window.RouteMap = (function () {
     loadedSecondary.hotels = false; loadedSecondary.restaurants = false;
     lastPoints = [];
     if (straightLine) { straightLine.setMap(null); straightLine = null; }
+    osmReset();
   }
 
   // ---------- main entry ----------
@@ -187,9 +335,9 @@ window.RouteMap = (function () {
     let gmaps;
     try { gmaps = await loadGoogleMaps(); }
     catch (e) {
-      setState('error', e.message === 'NO_KEY'
-        ? 'Add a Google Maps API key in js/config.js to see the live route map (enable Maps JavaScript API, Directions API & Places API, then restrict the key to your domain).'
-        : 'Could not load Google Maps — check your internet connection, API key or billing on the Google Cloud project.');
+      // no key (or Google failed to load): use the free OpenStreetMap map instead
+      try { await osmRender(origin, dest, token); }
+      catch { setState('error', 'Could not load the map — check your internet connection and try again.'); }
       return;
     }
     if (token !== routeToken) return;

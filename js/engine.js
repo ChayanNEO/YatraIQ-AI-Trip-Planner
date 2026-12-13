@@ -210,35 +210,82 @@ window.Engine = (function () {
     ['Leisure walk to a sunset viewpoint', 0, 'nature', 'Ask your homestay host for their favourite spot.'],
     ['Slow morning & rest at your stay', 0, 'free', 'Recharge — a tired traveller overspends!'],
   ];
+  const POP_MOST = 'Most visited', POP_LESS = 'Less visited';
 
-  function buildItinerary(dest, input, r, outLeg, retLeg) {
-    const N = input.days;
+  // All named spots at a destination, de-duplicated by name and tagged by popularity.
+  // The data in js/data.js lists each destination's spots from most to least iconic,
+  // so the first ~35% are flagged "Most visited" and the rest "Less visited".
+  function spotsFor(dest) {
+    const seen = new Set();
+    const uniq = dest.spots.filter((s) => (seen.has(s[0]) ? false : (seen.add(s[0]), true)));
+    const cut = Math.max(1, Math.ceil(uniq.length * 0.35));
+    return uniq.map((s, i) => ({ name: s[0], fee: s[1], tag: s[2], tip: s[3], popularity: i < cut ? POP_MOST : POP_LESS, isDayTrip: !!s[4] }));
+  }
+
+  // Split a list into `groups` equal-as-possible buckets by round-robin (no duplicates, no drops).
+  function splitSpots(list, groups) {
+    groups = Math.max(1, groups);
+    const out = Array.from({ length: groups }, () => []);
+    list.forEach((s, i) => out[i % groups].push(s));
+    return out;
+  }
+
+  // Deterministic day-by-day spot allocation for a plan input — same seed logic as plan(),
+  // so the preview shown to the user before generating matches the final itinerary exactly.
+  function spotGroups(dest, input) {
+    const origin = findOrigin(input.from) || { name: input.from };
+    const seed = `${origin.label || origin.name}|${dest.id}|${input.start}|${input.days}|${input.adults}|${input.kids}|${input.budget}|${input.style}|${(input.interests || []).join(',')}|${input.variant || 0}it`;
+    const r = rngFrom(seed);
     const interests = input.interests || [];
-    const spots = dest.spots.map((s) => ({ s, score: (interests.includes(s[2]) ? 2 : 0) + r() * 1.2 })).sort((a, b) => b.score - a.score).map((x) => x.s);
-    let si = 0, fi = 0, foodI = 0;
-    const nextSpot = (local) => {
-      if (local) { // arrival day: keep long day trips for later days
-        const k = spots.findIndex((x, i) => i >= si && !x[4]);
-        if (k > si) spots.splice(si, 0, spots.splice(k, 1)[0]);
-      }
-      return si < spots.length && !(local && spots[si][4]) ? spots[si++] : FILLERS[fi++ % FILLERS.length];
-    };
+    const ordered = spotsFor(dest).map((s) => ({ s, score: (interests.includes(s.tag) ? 2 : 0) + r() * 1.2 })).sort((a, b) => b.score - a.score).map((x) => x.s);
+    const groups = splitSpots(ordered, input.days);
+    // day trips are longer outings — keep them off the (short) arrival/departure days where a same-day swap exists
+    if (groups.length > 2) {
+      [0, groups.length - 1].forEach((e) => {
+        groups[e].forEach((s, i) => {
+          if (!s.isDayTrip) return;
+          for (let m = 1; m < groups.length - 1; m++) {
+            const j = groups[m].findIndex((x) => !x.isDayTrip);
+            if (j !== -1) { groups[e][i] = groups[m][j]; groups[m][j] = s; break; }
+          }
+        });
+      });
+    }
+    return groups;
+  }
+
+  function spotsOverview(input) {
+    const dest = findDest(input.to);
+    if (!dest) return null;
+    return { dest, all: spotsFor(dest), groups: spotGroups(dest, input) };
+  }
+
+  function buildItinerary(dest, input, groups, outLeg, retLeg) {
+    const N = input.days;
+    let fi = 0, foodI = 0;
+    const fillerAsSpot = () => { const f = FILLERS[fi++ % FILLERS.length]; return { name: f[0], fee: f[1], tag: f[2], tip: f[3], popularity: null }; };
     const nextFood = () => dest.foods[foodI++ % dest.foods.length];
     const payPax = input.adults + input.kids * 0.5;
     const start = new Date(input.start + 'T00:00:00');
     const days = [];
-    const arrivalTime = outLeg ? outLeg.o.arr : '10:00';
-    const arrH = Math.min(21, parseInt(arrivalTime, 10) + (outLeg && outLeg.o.last ? Math.ceil(outLeg.o.last[1]) : 0));
 
-    const spotSlot = (time, s) => ({ time, icon: TAG_ICON[s[2]] || '📍', title: s[0], desc: s[3], cost: Math.round(s[1] * payPax), tag: s[2] });
+    const spotSlot = (time, s) => ({ time, icon: TAG_ICON[s.tag] || '📍', title: s.name, desc: s.tip, cost: Math.round(s.fee * payPax), tag: s.tag, popularity: s.popularity });
     const mealSlot = (time, label) => { const f = nextFood(); return { time, icon: TAG_ICON.meal, title: `${label}: ${f[0]}`, desc: `Expect ${f[1]} per plate at a local favourite.`, cost: 0, tag: 'meal' }; };
+    // evenly spaced clock times for k spots between startH and endH
+    const timesFor = (k, startH, endH) => {
+      if (k <= 0) return [];
+      if (k === 1) return [(startH + endH) / 2];
+      const step = (endH - startH) / (k - 1);
+      return Array.from({ length: k }, (_, i) => startH + step * i);
+    };
 
     for (let d = 0; d < N; d++) {
       const date = new Date(start); date.setDate(start.getDate() + d);
       const slots = [];
       let title;
+      const today = groups[d] || [];
       if (d === 0) {
-        title = 'Arrival & First Impressions';
+        title = (today[0] && THEMES[today[0].tag]) || 'Arrival & First Impressions';
         let reach = 10;
         if (outLeg && outLeg.o.mode !== 'local') {
           const overnight = outLeg.o.dayOffset > 0;
@@ -247,28 +294,42 @@ window.Engine = (function () {
           if (reach < 6) reach = 6;
           slots.push({ time: hhmm(reach), icon: TAG_ICON.travel, title: `Reach ${dest.name}`, desc: `${outLeg.o.name}${overnight ? ` (board earlier at ${outLeg.o.dep})` : ` departs ${outLeg.o.dep}`}, arrives ${outLeg.o.arr}. ${outLeg.o.last ? `Then ${outLeg.o.last[0]} (~${outLeg.o.last[1]}h, ${inr(outLeg.o.last[2])}).` : ''}`, cost: 0, tag: 'travel' });
         }
-        slots.push({ time: hhmm(Math.min(reach + 0.5, 23.9)), icon: TAG_ICON.stay, title: 'Check-in & freshen up', desc: 'Drop bags, grab a chai, ask the host for local tips.', cost: 0, tag: 'stay' });
-        if (reach < 13) { slots.push(mealSlot(hhmm(Math.max(reach + 2, 13.5)), 'Lunch')); slots.push(spotSlot('16:00', nextSpot(true))); }
-        if (reach < 18) slots.push(spotSlot(hhmm(Math.max(reach + 2, 18)), nextSpot(true)));
+        const checkinT = Math.min(reach + 0.5, 23.9);
+        slots.push({ time: hhmm(checkinT), icon: TAG_ICON.stay, title: 'Check-in & freshen up', desc: 'Drop bags, grab a chai, ask the host for local tips.', cost: 0, tag: 'stay' });
+        const exploreStart = Math.min(Math.max(checkinT + 0.5, reach < 13 ? 14 : reach + 1), 19);
+        if (today.length) {
+          const times = timesFor(today.length, exploreStart, 19.5);
+          today.forEach((s, i) => slots.push(spotSlot(hhmm(times[i]), s)));
+        } else if (reach < 18) {
+          slots.push(spotSlot(hhmm(Math.max(reach + 2, 18)), fillerAsSpot()));
+        }
+        if (reach < 13) slots.push(mealSlot(hhmm(Math.max(reach + 2, 13.5)), 'Lunch'));
         if (reach < 21.5) slots.push(mealSlot(hhmm(Math.max(20.5, reach + 1.5)), 'Dinner'));
       } else if (d === N - 1) {
         title = 'Last Bites & Goodbyes';
-        slots.push(spotSlot('07:30', nextSpot()));
+        if (today.length) {
+          const times = timesFor(today.length, 7.5, 10.5);
+          today.forEach((s, i) => slots.push(spotSlot(hhmm(times[i]), s)));
+        } else {
+          slots.push(spotSlot('07:30', fillerAsSpot()));
+        }
         slots.push({ time: '11:00', icon: TAG_ICON.shopping, title: 'Check-out & souvenir shopping', desc: `Pick up ${dest.foods[0][0]} or local crafts to take home.`, cost: 0, tag: 'shopping' });
         slots.push(mealSlot('13:00', 'Farewell lunch'));
         if (retLeg && retLeg.o.mode !== 'local') {
           slots.push({ time: retLeg.o.dep, icon: TAG_ICON.travel, title: `Depart: ${retLeg.o.name}`, desc: `${retLeg.o.fromLbl} → ${retLeg.o.toLbl} · ${durStr(retLeg.o.hrs)}${retLeg.o.last ? ` (reach the station/airport early — ${retLeg.o.last[0]} ~${retLeg.o.last[1]}h)` : ''}`, cost: 0, tag: 'travel' });
         }
       } else {
-        const a = nextSpot(), b = nextSpot(), c = nextSpot();
-        title = THEMES[a[2]] || 'Explore Like a Local';
-        slots.push(spotSlot('08:00', a));
-        slots.push(spotSlot('11:00', b));
+        title = (today[0] && THEMES[today[0].tag]) || 'Explore Like a Local';
+        const half = Math.ceil(today.length / 2);
+        const morning = today.slice(0, half), evening = today.slice(half);
+        if (!morning.length && !evening.length) morning.push(fillerAsSpot());
+        const tM = timesFor(morning.length, 8, 12.5), tE = timesFor(evening.length, 14.5, 18.5);
+        morning.forEach((s, i) => slots.push(spotSlot(hhmm(tM[i]), s)));
         slots.push(mealSlot('13:30', 'Lunch'));
-        slots.push(spotSlot('16:30', c));
+        evening.forEach((s, i) => slots.push(spotSlot(hhmm(tE[i]), s)));
         slots.push(mealSlot('20:00', 'Dinner'));
       }
-      if (d > 0) slots.sort((x, y) => x.time.localeCompare(y.time));
+      slots.sort((x, y) => x.time.localeCompare(y.time));
       const sights = slots.reduce((t, s) => t + s.cost, 0);
       days.push({ n: d + 1, date: date.toISOString().slice(0, 10), title, slots, sights });
     }
@@ -347,8 +408,10 @@ window.Engine = (function () {
     const minTier = input.style === 'comfort' ? 1 : 0;
     const tiers = [0, 1, 2].map(tierCost);
 
+    // same day-by-day spot allocation the user previewed before generating — no repeats, divided evenly
+    const groups = spotGroups(dest, input);
     // build itinerary with tier0 legs first to compute sightseeing
-    const days0 = buildItinerary(dest, input, rngFrom(seed + 'it'), tiers[0].oc, tiers[0].rc);
+    const days0 = buildItinerary(dest, input, groups, tiers[0].oc, tiers[0].rc);
     const sights = days0.reduce((t, d) => t + d.sights, 0);
     const totalOf = (tc) => { const sub = tc.transport + tc.stay + tc.food + tc.local + sights; return { sub, buffer: Math.round(sub * 0.07), total: Math.round(sub * 1.07) }; };
 
@@ -357,7 +420,7 @@ window.Engine = (function () {
     // If even the cheapest allowed doesn't fit, take the cheapest tier overall
     const fits = !!chosen;
     if (!chosen) chosen = tiers[0];
-    const days = buildItinerary(dest, input, rngFrom(seed + 'it'), chosen.oc, chosen.rc);
+    const days = buildItinerary(dest, input, groups, chosen.oc, chosen.rc);
     const tot = totalOf(chosen);
     // "typical" = what a standard package tour would charge (comfort-ish tier + agent margin)
     const typical = Math.round(Math.max(totalOf(tiers[1]).total, tot.total) * 1.35);
@@ -425,5 +488,5 @@ window.Engine = (function () {
     return inSeason.concat(rest).slice(0, count);
   }
 
-  return { plan, recalc, estimateFrom, surprisePicks, shuffle, findOrigin, findDest, haversine, inr, durStr, minClass, rngFrom, MONTHS, TAG_ICON };
+  return { plan, recalc, estimateFrom, surprisePicks, shuffle, findOrigin, findDest, haversine, inr, durStr, minClass, rngFrom, MONTHS, TAG_ICON, spotsFor, spotGroups, spotsOverview };
 })();

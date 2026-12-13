@@ -90,7 +90,7 @@
         const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 12000);
         try {
           const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
-          if (res.ok) { j = await res.json(); break; }
+          if (res.ok) { const jj = await res.json(); if (jj && Array.isArray(jj.elements)) { j = jj; break; } }
         } catch { /* next mirror */ } finally { clearTimeout(timer); }
       }
       if (!j) throw new Error('Nearby search is busy, try again in a minute');
