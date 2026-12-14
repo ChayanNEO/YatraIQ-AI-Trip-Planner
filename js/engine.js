@@ -209,6 +209,15 @@ window.Engine = (function () {
     ['Café hopping & people-watching', 0, 'food', 'Order the local speciality, not pasta 😉'],
     ['Leisure walk to a sunset viewpoint', 0, 'nature', 'Ask your homestay host for their favourite spot.'],
     ['Slow morning & rest at your stay', 0, 'free', 'Recharge — a tired traveller overspends!'],
+    ['Sunrise stroll & a roadside chai', 0, 'nature', 'Early mornings are the quietest, cheapest and most photogenic.'],
+    ['Browse a local handicraft lane', 0, 'shopping', 'Look first, bargain politely, buy last.'],
+    ['Evening walk along the main promenade', 0, 'nightlife', 'Street snacks and people-watching cost almost nothing.'],
+    ['Visit a neighbourhood temple, church or mosque', 0, 'spiritual', 'Dress modestly and remove your shoes where asked.'],
+  ];
+  // Extra meal ideas, used only once a destination's own list of dishes has been used up (so no meal repeats)
+  const EXTRA_MEALS = [
+    ['Regional thali', '₹120–250'], ['Street-food crawl', '₹100–200'], ['Café brunch', '₹200–400'], ['Home-style dhaba meal', '₹100–220'],
+    ['Local sweets & snacks round', '₹80–180'], ['Rooftop or lakeside dinner', '₹300–600'], ['Bakery breakfast & filter coffee', '₹80–180'], ['Seafood or veg special at a popular eatery', '₹200–450'],
   ];
   const POP_MOST = 'Most visited', POP_LESS = 'Less visited';
 
@@ -263,14 +272,24 @@ window.Engine = (function () {
   function buildItinerary(dest, input, groups, outLeg, retLeg) {
     const N = input.days;
     let fi = 0, foodI = 0;
-    const fillerAsSpot = () => { const f = FILLERS[fi++ % FILLERS.length]; return { name: f[0], fee: f[1], tag: f[2], tip: f[3], popularity: null }; };
-    const nextFood = () => dest.foods[foodI++ % dest.foods.length];
+    const fillerAsSpot = () => { const f = FILLERS[fi++ % FILLERS.length]; return { name: f[0], fee: f[1], tag: f[2], tip: f[3], popularity: null, isFiller: true }; };
+    const pool = dest.foods.concat(EXTRA_MEALS);
+    const nextFood = () => { const f = pool[foodI % pool.length]; foodI++; return foodI > pool.length ? [`${f[0]} (try a different place)`, f[1]] : f; };
+    const usedTitles = new Set();
+    // one-of-a-kind day names: try each spot's theme, then a spot-based name, then number it
+    const uniqueTitle = (today, fallback) => {
+      const cands = today.map((x) => THEMES[x.tag]).filter(Boolean);
+      for (const c of cands) if (!usedTitles.has(c)) { usedTitles.add(c); return c; }
+      if (today[0]) { const t = `Around ${today[0].name}`; if (!usedTitles.has(t)) { usedTitles.add(t); return t; } }
+      let t = fallback, k = 2; while (usedTitles.has(t)) t = `${fallback} ${k++}`;
+      usedTitles.add(t); return t;
+    };
     const payPax = input.adults + input.kids * 0.5;
     const start = new Date(input.start + 'T00:00:00');
     const days = [];
 
-    const spotSlot = (time, s) => ({ time, icon: TAG_ICON[s.tag] || '📍', title: s.name, desc: s.tip, cost: Math.round(s.fee * payPax), tag: s.tag, popularity: s.popularity });
-    const mealSlot = (time, label) => { const f = nextFood(); return { time, icon: TAG_ICON.meal, title: `${label}: ${f[0]}`, desc: `Expect ${f[1]} per plate at a local favourite.`, cost: 0, tag: 'meal' }; };
+    const spotSlot = (time, s) => ({ time, icon: TAG_ICON[s.tag] || '📍', title: s.name, desc: s.tip, cost: Math.round(s.fee * payPax), tag: s.tag, popularity: s.popularity, place: s.isFiller ? '' : s.name });
+    const mealSlot = (time, label) => { const f = nextFood(); return { time, icon: TAG_ICON.meal, title: `${label}: ${f[0]}`, desc: `Roughly ${f[1]} per plate (estimate).`, cost: 0, tag: 'meal' }; };
     // evenly spaced clock times for k spots between startH and endH
     const timesFor = (k, startH, endH) => {
       if (k <= 0) return [];
@@ -285,14 +304,14 @@ window.Engine = (function () {
       let title;
       const today = groups[d] || [];
       if (d === 0) {
-        title = (today[0] && THEMES[today[0].tag]) || 'Arrival & First Impressions';
+        title = uniqueTitle(today, 'Arrival & First Impressions');
         let reach = 10;
         if (outLeg && outLeg.o.mode !== 'local') {
           const overnight = outLeg.o.dayOffset > 0;
           const [ah, am] = outLeg.o.arr.split(':').map(Number);
           reach = (ah + am / 60 + (outLeg.o.last ? outLeg.o.last[1] : 0)) % 24;
           if (reach < 6) reach = 6;
-          slots.push({ time: hhmm(reach), icon: TAG_ICON.travel, title: `Reach ${dest.name}`, desc: `${outLeg.o.name}${overnight ? ` (board earlier at ${outLeg.o.dep})` : ` departs ${outLeg.o.dep}`}, arrives ${outLeg.o.arr}. ${outLeg.o.last ? `Then ${outLeg.o.last[0]} (~${outLeg.o.last[1]}h, ${inr(outLeg.o.last[2])}).` : ''}`, cost: 0, tag: 'travel' });
+          slots.push({ time: hhmm(reach), icon: TAG_ICON.travel, title: `Reach ${dest.name}`, desc: `Arrive by ${outLeg.o.name}${overnight ? ' (an overnight journey, so you board the evening before)' : ''}. ${outLeg.o.last ? `Then ${outLeg.o.last[0]} (about ${outLeg.o.last[1]}h, roughly ${inr(outLeg.o.last[2])}, estimate).` : ''}`, cost: 0, tag: 'travel' });
         }
         const checkinT = Math.min(reach + 0.5, 23.9);
         slots.push({ time: hhmm(checkinT), icon: TAG_ICON.stay, title: 'Check-in & freshen up', desc: 'Drop bags, grab a chai, ask the host for local tips.', cost: 0, tag: 'stay' });
@@ -306,7 +325,7 @@ window.Engine = (function () {
         if (reach < 13) slots.push(mealSlot(hhmm(Math.max(reach + 2, 13.5)), 'Lunch'));
         if (reach < 21.5) slots.push(mealSlot(hhmm(Math.max(20.5, reach + 1.5)), 'Dinner'));
       } else if (d === N - 1) {
-        title = 'Last Bites & Goodbyes';
+        title = 'Last Bites & Goodbyes'; usedTitles.add(title);
         if (today.length) {
           const times = timesFor(today.length, 7.5, 10.5);
           today.forEach((s, i) => slots.push(spotSlot(hhmm(times[i]), s)));
@@ -319,7 +338,7 @@ window.Engine = (function () {
           slots.push({ time: retLeg.o.dep, icon: TAG_ICON.travel, title: `Depart: ${retLeg.o.name}`, desc: `${retLeg.o.fromLbl} → ${retLeg.o.toLbl} · ${durStr(retLeg.o.hrs)}${retLeg.o.last ? ` (reach the station/airport early — ${retLeg.o.last[0]} ~${retLeg.o.last[1]}h)` : ''}`, cost: 0, tag: 'travel' });
         }
       } else {
-        title = (today[0] && THEMES[today[0].tag]) || 'Explore Like a Local';
+        title = uniqueTitle(today, 'Explore Like a Local');
         const half = Math.ceil(today.length / 2);
         const morning = today.slice(0, half), evening = today.slice(half);
         if (!morning.length && !evening.length) morning.push(fillerAsSpot());

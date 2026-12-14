@@ -160,14 +160,17 @@
     if (!dest || !ov) { generate(input); return; }
     const { all, groups } = ov;
     const popTag = (p) => p === 'Most visited' ? '<span class="pop-badge most">🔥 Most visited</span>' : p === 'Less visited' ? '<span class="pop-badge less">🌿 Less visited</span>' : '';
-    const rowHTML = (s) => `<li><span class="sp-ico">${esc(E.TAG_ICON[s.tag] || '📍')}</span><div class="sp-body"><b>${esc(s.name)}</b><small>${esc(s.tip)}</small></div>${popTag(s.popularity)}</li>`;
+    const dAttr = SpotView.destAttr(dest), allNames = esc(JSON.stringify(all.map((s) => s.name)));
+    const spotBtn = (name, label, cls) => `<button type="button" class="${cls}" data-spot="${esc(name)}" data-dest="${dAttr}" data-list="${allNames}" title="See a photo and map of ${esc(name)}">${label}</button>`;
+    const rowHTML = (s) => `<li><span class="sp-ico">${esc(E.TAG_ICON[s.tag] || '📍')}</span><div class="sp-body">${spotBtn(s.name, `<b>${esc(s.name)}</b>`, 'spot-name')}<small>${esc(s.tip)}</small>${spotBtn(s.name, '📍 View photo &amp; map', 'spot-map')}</div>${popTag(s.popularity)}</li>`;
     const body = Modal.open(`
       <h3>📍 Spots to explore in ${esc(dest.name)}</h3>
-      <p class="sub">We found <b>${all.length}</b> must-see spot${all.length === 1 ? '' : 's'} here. Every single one gets a slot — spread evenly across your <b>${input.days}-day</b> trip, with nothing repeated.</p>
+      <p class="sub">We found <b>${all.length}</b> must-see spot${all.length === 1 ? '' : 's'} here. Every single one gets a slot — spread evenly across your <b>${input.days}-day</b> trip, with nothing repeated. Tap a name to see what it looks like.</p>
+      <button type="button" class="btn btn-ghost btn-sm spots-mapall" data-spotmap="${allNames}" data-dest="${dAttr}" data-title="All spots in ${esc(dest.name)}">🗺️ See all ${all.length} spots on a map</button>
       <ul class="spots-list">${all.map(rowHTML).join('')}</ul>
       <h4 class="prev-subhead">Day-wise split</h4>
       <div class="prev-days">${groups.map((g, i) => `
-        <div class="prev-day"><h5>Day ${i + 1}</h5>${g.length ? `<ul>${g.map((s) => `<li>${esc(E.TAG_ICON[s.tag] || '📍')} ${esc(s.name)} ${popTag(s.popularity)}</li>`).join('')}</ul>` : '<p class="muted">Free / flexible day</p>'}</div>`).join('')}</div>
+        <div class="prev-day"><h5>Day ${i + 1}</h5>${g.length ? `<ul>${g.map((s) => `<li>${esc(E.TAG_ICON[s.tag] || '📍')} ${spotBtn(s.name, esc(s.name), 'spot-name inline')} ${popTag(s.popularity)}</li>`).join('')}</ul>` : '<p class="muted">Free / flexible day</p>'}</div>`).join('')}</div>
       <div class="modal-foot">
         <button class="btn btn-ghost" id="prevBack">← Edit trip details</button>
         <button class="btn btn-primary btn-lg" id="prevGo">✨ Looks good — generate my plan</button>
@@ -283,7 +286,7 @@
         <span class="tag">👥 ${inp.adults} adult${inp.adults > 1 ? 's' : ''}${inp.kids ? ` + ${inp.kids} kid${inp.kids > 1 ? 's' : ''}` : ''}</span>
       </div>
       <h2>${inp.days} days in ${esc(d.name)}</h2>
-      <p>${esc(d.tagline)} — planned the ${['backpacker', 'smart-budget', 'comfortable'][p.tier]} way for ${E.inr(p.budget.total)}.</p>
+      <p>${esc(d.tagline)} — planned the ${['backpacker', 'smart-budget', 'comfortable'][p.tier]} way for an estimated ~${E.inr(p.budget.total)}.</p>
       <div class="route-viz">
         <div class="route-line"><svg viewBox="0 0 600 60" preserveAspectRatio="none"><path class="route-path" id="routePath" d="M 10 52 Q 300 -18 590 52"/><text font-size="26" text-anchor="middle" dominant-baseline="middle"><animateMotion dur="4.5s" repeatCount="indefinite" rotate="0" path="M 10 52 Q 300 -18 590 52"/>${vehicle}</text></svg></div>
         <div class="route-ends"><div>${esc(p.origin.name)}<small>${esc(p.origin.state)}</small></div><div style="text-align:center;opacity:.9;font-size:.85rem">≈ ${p.km.toLocaleString('en-IN')} km</div><div>${esc(d.name)}<small>${esc(d.state)}</small></div></div>
@@ -301,6 +304,7 @@
     renderBudget();
     renderItinerary(); renderTransport(); renderStays(); renderFood(); renderTips();
     switchTab('itinerary');
+    { const planNow = state.plan; if (window.LiveTransport) LiveTransport.load(planNow, () => { if (state.plan !== planNow) return; E.recalc(planNow); renderBudget(); renderItinerary(); renderTransport(); }); if (window.LiveStays) LiveStays.load(planNow, () => { if (state.plan !== planNow) return; E.recalc(planNow); renderBudget(); renderStays(); }); } // live options replace estimates where a provider is set up
   }
 
   function renderBudget() {
@@ -325,14 +329,30 @@
   }
 
   // ---------- itinerary ----------
+  // map links (Google Maps search URLs: no key needed) so travellers can see each spot
+  const mapQ = (name, dest) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, dest.name, dest.state && dest.state !== dest.name ? dest.state : '', 'India'].filter(Boolean).join(', '))}`;
+  function dayRouteUrl(day, dest) {
+    const names = day.slots.filter((s) => s.place).map((s) => `${s.place}, ${dest.name}, India`);
+    if (!names.length) return '';
+    if (names.length === 1) return mapQ(day.slots.find((s) => s.place).place, dest);
+    const mid = names.slice(1, -1).slice(0, 8);
+    return `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${encodeURIComponent(names[0])}&destination=${encodeURIComponent(names[names.length - 1])}${mid.length ? '&waypoints=' + encodeURIComponent(mid.join('|')) : ''}`;
+  }
   function renderItinerary() {
     const p = state.plan;
     const payers = p.input.adults + p.input.kids * 0.6;
     const perDayFood = p.dest.food[p.tier] * payers, perDayLocal = Math.round(p.budget.local / p.input.days);
+    const dAttr = SpotView.destAttr(p.dest);
+    const dayPlaces = (d) => d.slots.filter((s) => s.place).map((s) => s.place);
+    const tripPlaces = [...new Set(p.days.flatMap(dayPlaces))];
+    const tripList = esc(JSON.stringify(tripPlaces));
     $('#tab-itinerary').innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px;flex-wrap:wrap">
-        <span class="muted">Tap a day to collapse it</span>
-        <button class="btn btn-ghost btn-sm" id="toggleAll">↕ Collapse all</button>
+        <span class="muted">Tap a day to collapse it · tap a place name to see its photo and map · all prices are <b>estimates</b>, real costs may be a little more or less</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          ${tripPlaces.length ? `<button class="btn btn-primary btn-sm" type="button" data-spotmap="${tripList}" data-dest="${dAttr}" data-title="Every spot on your ${p.input.days}-day trip">🗺️ View all spots on map</button>` : ''}
+          <button class="btn btn-ghost btn-sm" id="toggleAll">↕ Collapse all</button>
+        </span>
       </div>
       ${p.days.map((d) => {
         const dt = new Date(d.date + 'T00:00:00');
@@ -341,11 +361,12 @@
           <div class="glass day-card">
             <div class="day-head"><div><h4>Day ${d.n} · ${esc(d.title)}</h4><small>${dt.toLocaleDateString('en-IN', { weekday: 'long' })}</small></div><span class="chev">▾</span></div>
             <div class="day-slots">${d.slots.map((s) => `
-              <div class="slot"><span class="slot-time">${esc(s.time)}</span><span class="slot-icon">${esc(s.icon)}</span>
-              <div><h5>${esc(s.title)}${s.popularity ? ` <span class="pop-badge ${s.popularity === 'Most visited' ? 'most' : 'less'}">${s.popularity === 'Most visited' ? '🔥' : '🌿'} ${esc(s.popularity)}</span>` : ''}</h5><p>${esc(s.desc)}</p></div>
-              <span class="slot-cost ${s.cost ? '' : 'free'}">${s.cost ? E.inr(s.cost) : s.tag === 'meal' ? '🍽️' : 'Free'}</span></div>`).join('')}
+              <div class="slot"><span class="slot-icon">${esc(s.icon)}</span>
+              <div><h5>${s.place ? `<button type="button" class="spot-name" data-spot="${esc(s.place)}" data-dest="${dAttr}" data-list="${tripList}" title="See a photo and map of ${esc(s.place)}">${esc(s.title)}</button>` : esc(s.title)}${s.popularity ? ` <span class="pop-badge ${s.popularity === 'Most visited' ? 'most' : 'less'}">${s.popularity === 'Most visited' ? '🔥' : '🌿'} ${esc(s.popularity)}</span>` : ''}</h5><p>${esc(s.desc)}</p>${s.place ? `<button type="button" class="spot-map" data-spot="${esc(s.place)}" data-dest="${dAttr}" data-list="${tripList}">📍 View photo &amp; map</button>` : ''}</div>
+              <span class="slot-cost ${s.cost ? '' : 'free'}" ${s.cost ? 'title="Estimated entry fee"' : ''}>${s.cost ? '~' + E.inr(s.cost) : s.tag === 'meal' ? '🍽️' : 'Free'}</span></div>`).join('')}
             </div>
-            <div class="day-foot"><span>🎟️ Entry ${E.inr(d.sights)} · 🍛 Meals ~${E.inr(perDayFood)} · 🛺 Local ~${E.inr(perDayLocal)}</span><b>${E.inr(d.sights + perDayFood + perDayLocal)}</b></div>
+            ${dayPlaces(d).length ? `<div class="day-route-row"><button type="button" class="day-route" data-spotmap="${esc(JSON.stringify(dayPlaces(d)))}" data-dest="${dAttr}" data-title="Day ${d.n} · ${esc(d.title)}">🗺️ See Day ${d.n}’s spots on a map</button><a class="day-route alt" href="${esc(dayRouteUrl(d, p.dest))}" target="_blank" rel="noopener noreferrer">🧭 Route in Google Maps ↗</a></div>` : ''}
+            <div class="day-foot"><span>Estimate: 🎟️ Entry ~${E.inr(d.sights)} · 🍛 Meals ~${E.inr(perDayFood)} · 🛺 Local ~${E.inr(perDayLocal)}</span><b>~${E.inr(d.sights + perDayFood + perDayLocal)}</b></div>
           </div></div>`;
       }).join('')}`;
     $$('#tab-itinerary .day-head').forEach((h) => h.addEventListener('click', () => h.closest('.day').classList.toggle('collapsed')));
@@ -377,20 +398,21 @@
           const activeCi = isSel ? sel.ci : o.classes ? o.classes.indexOf(E.minClass(o)) : 0;
           return `<div class="glass t-card ${isSel ? 'sel' : ''}">
             <div class="t-top">
-              <div class="t-name"><span class="ico">${B.MODE_ICON[o.mode]}</span><div><b>${esc(o.name)}</b><small>${o.number ? '#' + esc(o.number) + ' · ' : ''}${esc(o.stops || ({ train: 'Indian Railways route', bus: 'Overnight coach', ship: 'Govt. shipping service', local: 'Within city' }[o.mode] || ''))}</small></div></div>
+              <div class="t-name"><span class="ico">${B.MODE_ICON[o.mode]}</span><div><b>${esc(o.name)}</b>${o.mode === 'local' ? '' : o.live ? ' <span class="live-badge" title="Fetched live from ' + esc(o.source || 'a travel API') + '">🟢 Live</span>' : ' <span class="est-badge" title="Estimated by YatraIQ, not a live timetable or fare">Estimate</span>'}<small>${o.number ? '#' + esc(o.number) + ' · ' : ''}${esc(o.stops || ({ train: 'Indian Railways route', bus: 'Overnight coach', ship: 'Govt. shipping service', local: 'Within city' }[o.mode] || ''))}</small></div></div>
               <div class="badges">${isSel ? '<span class="badge ai">✨ AI pick</span>' : ''}${o.id === cheapId ? '<span class="badge cheap">💰 Cheapest</span>' : ''}${o.id === fastId && opts.length > 1 ? '<span class="badge fast">⚡ Fastest</span>' : ''}</div>
             </div>
             <div class="t-times"><div class="tm"><b>${esc(o.dep)}</b><small>${esc(o.fromLbl || '')}</small></div><div class="t-dur"><span>${E.durStr(o.hrs)} · ${o.km.toLocaleString('en-IN')} km</span></div><div class="tm"><b>${esc(o.arr)}${o.dayOffset ? `<sup style="font-size:.6em;color:var(--pink)"> +${o.dayOffset}</sup>` : ''}</b><small>${esc(o.toLbl || '')}</small></div></div>
             ${o.classes ? `<div class="classes">${o.classes.map((c, ci) => {
               const av = String(c.avail).split(' ')[0];
-              return `<button class="cls ${isSel && ci === activeCi ? 'on' : ''}" data-leg="${leg}" data-id="${o.id}" data-ci="${ci}"><span>${esc(c.name)}</span><b>${E.inr(c.fare)}</b><small class="${['AVL', 'RAC', 'WL'].includes(av) ? 'av-' + av : 'muted'}">${esc(c.avail)}</small></button>`;
+              return `<button class="cls ${isSel && ci === activeCi ? 'on' : ''}" data-leg="${leg}" data-id="${o.id}" data-ci="${ci}"><span>${esc(c.name)}</span><b>${o.live ? '' : '~'}${E.inr(c.fare)}</b>${o.live ? `<small class="${['AVL', 'RAC', 'WL'].includes(av) ? 'av-' + av : 'muted'}">${esc(c.avail)}</small>` : '<small class="muted">estimate</small>'}</button>`;
             }).join('')}</div>` : `<div class="classes"><div class="cls on"><span>Local transfer</span><b>${E.inr(o.fare)}</b></div></div>`}
             <div class="t-foot"><span class="lm">${o.last ? `🔗 Last mile: ${esc(o.last[0])} · ~${o.last[1]}h · ${E.inr(o.last[2])}/person` : o.mode === 'train' ? '💡 Book on IRCTC up to 60 days ahead' : o.mode === 'flight' ? '💡 Fares rise closer to the date' : ''}</span>
-            ${o.mode === 'local' ? '<span class="muted">No booking needed</span>' : `<button class="btn btn-primary btn-sm" data-book="${leg}" data-id="${o.id}" data-ci="${activeCi}">🎟️ Book ${o.classes ? esc(o.classes[activeCi].name) : ''}</button>`}</div>
+            ${o.mode === 'local' ? '<span class="muted">No booking needed</span>' : `${(() => { const lk = window.LiveTransport && LiveTransport.links(p, leg, o); return lk ? `<a class="btn btn-ghost btn-sm" href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer">🔎 ${esc(lk.label)} ↗</a>` : ''; })()}<button class="btn btn-primary btn-sm" data-book="${leg}" data-id="${o.id}" data-ci="${activeCi}">${o.live ? '🌐 Book on site ↗' : '🎟️ Demo booking'}</button>`}</div>
           </div>`;
         }).join('')}`;
     };
-    $('#tab-transport').innerHTML = legHTML('out') + '<div style="height:20px"></div>' + legHTML('ret');
+    const anyLive = ['out', 'ret'].some((l) => p.transport[l].some((o) => o.live)), anyEst = ['out', 'ret'].some((l) => p.transport[l].some((o) => !o.live && o.mode !== 'local'));
+    $('#tab-transport').innerHTML = `<div class="live-note">${anyLive ? '🟢 <b>Live</b> options come straight from a travel API. ' : ''}${anyEst ? '<b>Estimate</b> options are worked out by YatraIQ: times, fares and seat availability are indicative, not from a live timetable. ' : ''}Use <b>Check live</b> to see real availability on the booking sites. ${anyEst ? 'Booking an estimated option is a demo and does not reserve a real ticket.' : ''}</div>` + legHTML('out') + '<div style="height:20px"></div>' + legHTML('ret');
     $$('#tab-transport .cls[data-leg]').forEach((b) => b.addEventListener('click', () => {
       const p2 = state.plan;
       p2.transport[b.dataset.leg + 'Sel'] = { id: b.dataset.id, ci: +b.dataset.ci };
@@ -400,6 +422,7 @@
     $$('#tab-transport [data-book]').forEach((b) => b.addEventListener('click', () => {
       const p2 = state.plan, leg = b.dataset.book;
       const o = p2.transport[leg].find((x) => x.id === b.dataset.id);
+      if (o.live) { const lk = o.bookUrl ? { url: o.bookUrl } : LiveTransport.links(p2, leg, o); if (lk) window.open(lk.url, '_blank', 'noopener'); return; } // live options are booked on the provider's own site
       B.bookTransport(p2, leg, o, +b.dataset.ci);
     }));
   }
@@ -408,23 +431,25 @@
   function renderStays() {
     const p = state.plan, d = p.dest;
     const tierName = ['🎒 Backpacker', '💡 Smart', '🛋️ Comfort'];
-    $('#tab-stays').innerHTML = `<p class="muted" style="margin-bottom:16px">${p.nights} night${p.nights > 1 ? 's' : ''} · prices per ${'bed/room'} per night · ${p.rooms} ${p.hotels.find((h) => h.id === p.hotelSel).tier === 0 ? 'bed' : 'room'}${p.rooms > 1 ? 's' : ''} for your group</p>
+    const anyLive = p.hotels.some((h) => h.live), srcLinks = window.LiveStays ? LiveStays.links(p) : [];
+    $('#tab-stays').innerHTML = `<div class="live-note">${anyLive ? '🟢 <b>Live</b> stays come straight from a hotel API, with prices for your dates. ' : '<b>Estimate:</b> these sample stays and their prices are worked out by YatraIQ, not taken from a live hotel listing. Names are illustrative and there are no real ratings or reviews. '}Check real availability and prices: ${srcLinks.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`).join(' · ')}${anyLive ? '' : '. Booking a sample stay is a demo and does not reserve a real room.'}</div>
+      <p class="muted" style="margin-bottom:16px">${p.nights} night${p.nights > 1 ? 's' : ''} · ${anyLive ? '' : 'estimated '}prices per ${'bed/room'} per night · ${p.rooms} ${p.hotels.find((h) => h.id === p.hotelSel).tier === 0 ? 'bed' : 'room'}${p.rooms > 1 ? 's' : ''} for your group</p>
       <div class="h-grid">${p.hotels.slice().sort((a, b) => a.price - b.price).map((h) => {
         const isSel = h.id === p.hotelSel;
         return `<div class="glass h-card ${isSel ? 'sel' : ''}">
-          <div class="h-img" style="background:linear-gradient(135deg, ${d.grad[0]}, ${d.grad[1]})"><span class="tag h-tier">${tierName[h.tier]}</span><span class="h-rating">⭐ ${h.rating}</span>${h.emoji}</div>
+          <div class="h-img" style="background:linear-gradient(135deg, ${d.grad[0]}, ${d.grad[1]})"><span class="tag h-tier">${tierName[h.tier]}</span>${h.live ? (h.rating ? `<span class="h-rating">⭐ ${h.rating}</span>` : '') : '<span class="h-rating">Sample</span>'}${h.emoji}</div>
           <div class="h-body">
-            <h4>${esc(h.name)}</h4>
-            <div class="meta">${esc(h.type)} · 📍 ${h.dist} km from centre · ${h.reviews.toLocaleString('en-IN')} reviews</div>
+            <h4>${esc(h.name)} ${h.live ? '<span class="live-badge" title="Fetched live from ' + esc(h.source || 'a hotel API') + '">🟢 Live</span>' : '<span class="est-badge" title="Sample listing with an estimated price">Estimate</span>'}</h4>
+            <div class="meta">${esc(h.type)}${h.dist ? ` · 📍 ${h.dist} km from centre` : ''}${h.live ? (h.reviews ? ` · ${h.reviews.toLocaleString('en-IN')} reviews` : '') : ''}</div>
             <div class="amen">${h.amen.map((a) => `<span>${esc(a)}</span>`).join('')}</div>
-            <div class="perk">✓ ${esc(h.perk)}</div>
-            <div class="h-price"><div><b>${E.inr(h.price)}</b><small>per ${h.tier === 0 ? 'bed' : 'room'} / night</small></div>
-              <div style="display:flex;gap:6px">${isSel ? '<span class="badge ai" style="align-self:center">✨ In plan</span>' : `<button class="btn btn-ghost btn-sm" data-hsel="${h.id}">Use in plan</button>`}<button class="btn btn-primary btn-sm" data-hbook="${h.id}">Book</button></div>
+            <div class="perk">${h.live ? '✓ ' + esc(h.perk) : 'ℹ️ Typical price for this kind of stay here'}</div>
+            <div class="h-price"><div><b>${h.live ? '' : '~'}${E.inr(h.price)}</b><small>per ${h.tier === 0 ? 'bed' : 'room'} / night</small></div>
+              <div style="display:flex;gap:6px">${isSel ? '<span class="badge ai" style="align-self:center">✨ In plan</span>' : `<button class="btn btn-ghost btn-sm" data-hsel="${h.id}">Use in plan</button>`}<button class="btn btn-primary btn-sm" data-hbook="${h.id}">${h.live ? '🌐 Book on site ↗' : 'Demo booking'}</button></div>
             </div>
           </div></div>`;
       }).join('')}</div>`;
     $$('[data-hsel]').forEach((b) => b.addEventListener('click', () => { state.plan.hotelSel = b.dataset.hsel; E.recalc(state.plan); renderBudget(); renderStays(); FX.toast(`Stay updated · total ${E.inr(state.plan.budget.total)}`, '🏨'); }));
-    $$('[data-hbook]').forEach((b) => b.addEventListener('click', () => B.bookHotel(state.plan, state.plan.hotels.find((h) => h.id === b.dataset.hbook))));
+    $$('[data-hbook]').forEach((b) => b.addEventListener('click', () => { const h = state.plan.hotels.find((x) => x.id === b.dataset.hbook); if (h.live) { window.open(h.bookUrl || LiveStays.links(state.plan, h.name)[0].url, '_blank', 'noopener'); return; } B.bookHotel(state.plan, h); }));
   }
 
   // ---------- food ----------
@@ -492,6 +517,31 @@
   }));
   addEventListener('resize', moveInk);
 
+  // ---------- optional tabs: Food and Pack & Tips stay hidden until the traveller adds them ----------
+  const OPT_TABS = [['food', '🍛 Food', 'Local dishes and where to eat'], ['tips', '🎒 Pack & Tips', 'What to carry, safety and money tips']];
+  const optOn = () => { try { return JSON.parse(localStorage.getItem('yiq_opt_tabs') || '[]'); } catch { return []; } };
+  function applyOptTabs(focus) {
+    const on = optOn();
+    OPT_TABS.forEach(([id]) => { const t = $(`.tab[data-tab="${id}"]`); if (t) t.hidden = !on.includes(id); });
+    const cur = $('.tab.on');
+    if (cur && cur.hidden) switchTab('itinerary');
+    else moveInk();
+    if (focus && on.includes(focus)) { switchTab(focus); }
+    const add = $('#tabAdd'); if (add) add.textContent = on.length ? `＋ More (${on.length})` : '＋ More';
+  }
+  applyOptTabs();
+  const addBtn = $('#tabAdd');
+  if (addBtn) addBtn.addEventListener('click', () => {
+    const body = Modal.open(`<h3>＋ Add to your results</h3><p class="sub">These are optional. Switch on the ones you want as tabs; your choice is remembered.</p>
+      <div class="opt-list">${OPT_TABS.map(([id, label, desc]) => `<label class="opt-row"><input type="checkbox" data-opt="${id}" ${optOn().includes(id) ? 'checked' : ''} /><span><b>${esc(label)}</b><small>${esc(desc)}</small></span></label>`).join('')}</div>`, {});
+    body.querySelectorAll('[data-opt]').forEach((cb) => cb.addEventListener('change', () => {
+      const set = new Set(optOn()); cb.checked ? set.add(cb.dataset.opt) : set.delete(cb.dataset.opt);
+      localStorage.setItem('yiq_opt_tabs', JSON.stringify([...set]));
+      applyOptTabs(cb.checked ? cb.dataset.opt : null);
+      if (cb.checked) Modal.close();
+    }));
+  });
+
   // ---------- result actions ----------
   $('#regenBtn').addEventListener('click', () => { if (!state.plan) return; state.variant++; generate({ ...state.plan.input, variant: state.variant }); });
   $('#saveTripBtn').addEventListener('click', () => {
@@ -502,7 +552,7 @@
   });
   $('#shareBtn').addEventListener('click', () => {
     const p = state.plan;
-    const lines = [`🧭 My ${p.input.days}-day ${p.dest.name} trip plan (YatraIQ)`, `📍 ${p.origin.name} → ${p.dest.name} · ${p.input.start}`, `💰 Total ${E.inr(p.budget.total)} (${E.inr(p.budget.perPerson)}/person)`, '',
+    const lines = [`🧭 My ${p.input.days}-day ${p.dest.name} trip plan (YatraIQ)`, `📍 ${p.origin.name} → ${p.dest.name} · ${p.input.start}`, `💰 Estimated total ~${E.inr(p.budget.total)} (~${E.inr(p.budget.perPerson)}/person), real costs may be a bit more or less`, '',
       ...p.days.map((d) => `Day ${d.n}: ${d.title} — ${d.slots.filter((s) => !['meal', 'stay'].includes(s.tag)).map((s) => s.title).slice(0, 3).join(', ')}`)];
     window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
   });
@@ -512,7 +562,7 @@
     $('#printArea').innerHTML = `<h1><img src="assets/logo-mark.png" style="height:36px;vertical-align:middle"> ${p.input.days} days in ${esc(p.dest.name)}</h1><p>${esc(p.origin.name)} → ${esc(p.dest.name)}, ${esc(p.dest.state)} · from ${p.input.start} · ${p.input.adults} adult(s), ${p.input.kids} kid(s)</p>
       <h2>Budget — ${E.inr(b.total)} (${E.inr(b.perPerson)}/person)</h2><table><tr>${CAT.map(([, n]) => `<th>${n}</th>`).join('')}</tr><tr>${CAT.map(([k]) => `<td>${E.inr(b[k])}</td>`).join('')}</tr></table>
       <h2>Travel & stay</h2><table><tr><th>Onward</th><td>${leg(o)}</td></tr><tr><th>Return</th><td>${leg(r)}</td></tr><tr><th>Stay</th><td>${esc(h.name)} (${esc(h.type)}) · ${E.inr(h.price)}/night × ${p.nights} nights</td></tr></table>
-      <h2>Itinerary</h2>${p.days.map((d) => `<div class="pday"><b>Day ${d.n} · ${esc(d.title)} (${d.date})</b><table>${d.slots.map((s) => `<tr><td style="width:60px">${esc(s.time)}</td><td>${esc(s.icon)} <b>${esc(s.title)}</b><br><small>${esc(s.desc)}</small></td><td style="width:80px">${s.cost ? E.inr(s.cost) : 'Free'}</td></tr>`).join('')}</table></div>`).join('')}
+      <h2>Itinerary</h2>${p.days.map((d) => `<div class="pday"><b>Day ${d.n} · ${esc(d.title)} (${d.date})</b><table>${d.slots.map((s) => `<tr><td>${esc(s.icon)} <b>${esc(s.title)}</b><br><small>${esc(s.desc)}</small></td><td style="width:90px">${s.cost ? '~' + E.inr(s.cost) : 'Free'}</td></tr>`).join('')}</table></div>`).join('')}
       <h2>Packing list</h2><p>${p.packing.map(esc).join(' · ')}</p><h2>Money hacks</h2><ul>${p.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       <p style="margin-top:14px;font-size:11px">Generated by YatraIQ · Prices are estimates — verify before booking. Emergency: 112</p>`;
     setTimeout(() => window.print(), 100);

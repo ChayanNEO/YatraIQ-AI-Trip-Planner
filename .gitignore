@@ -11,3 +11,6 @@ desktop.ini
 
 .vercel
 .env*
+
+# Claude Code local settings
+.claude/

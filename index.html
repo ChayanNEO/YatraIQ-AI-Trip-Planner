@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Outfit:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&family=Noto+Sans+Bengali:wght@600&family=Noto+Sans+Devanagari:wght@600&family=Noto+Sans+Tamil:wght@600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=ss1" />
+  <link rel="stylesheet" href="css/style.css?v=op1" />
 </head>
 <body>
   <!-- ============ INDIA-ONLY GATE ============ -->
@@ -175,7 +175,7 @@
           <h3>Budget breakdown</h3>
           <div class="donut-wrap">
             <svg viewBox="0 0 200 200" class="donut" id="donut"></svg>
-            <div class="donut-center"><small>Total</small><b id="donutTotal">₹0</b><span id="donutPP"></span></div>
+            <div class="donut-center"><small>Estimated total</small><b id="donutTotal">₹0</b><span id="donutPP"></span></div>
           </div>
           <ul class="legend" id="legend"></ul>
         </div>
@@ -198,8 +198,9 @@
         <button class="tab" data-tab="transport">🚆 Getting there</button>
         <button class="tab" data-tab="map">🗺️ Route Map</button>
         <button class="tab" data-tab="stays">🏨 Stays</button>
-        <button class="tab" data-tab="food">🍛 Food</button>
-        <button class="tab" data-tab="tips">🎒 Pack &amp; Tips</button>
+        <button class="tab" data-tab="food" hidden>🍛 Food</button>
+        <button class="tab" data-tab="tips" hidden>🎒 Pack &amp; Tips</button>
+        <button class="tab-add" id="tabAdd" type="button" title="Add Food or Pack &amp; Tips to your results">＋ More</button>
         <span class="tab-ink" id="tabInk"></span>
       </div>
       <div class="tab-panels">
@@ -366,23 +367,26 @@
   <canvas id="confetti" class="confetti"></canvas>
   <div id="printArea" class="print-area"></div>
 
-  <script src="js/data.js?v=ss1"></script>
-  <script src="js/scenes.js?v=ss1"></script>
-  <script src="js/photos.js?v=ss1"></script>
-  <script src="js/placephoto.js?v=ss1"></script>
-  <script src="js/towns.js?v=ss1"></script>
-  <script src="js/bharat.js?v=ss1"></script>
-  <script src="js/engine.js?v=ss1"></script>
-  <script src="js/effects.js?v=ss1"></script>
-  <script src="js/booking.js?v=ss1"></script>
-  <script src="js/config.js?v=ss1"></script>
-  <script src="js/map.js?v=ss1"></script>
-  <script src="js/clock.js?v=ss1"></script>
-  <script src="js/deals.js?v=ss1"></script>
-  <script src="js/app.js?v=ss1"></script>
-  <script src="js/bharat-ui.js?v=ss1"></script>
-  <script src="js/home.js?v=ss1"></script>
-  <script src="js/tools-data.js?v=ss1"></script>
-  <script src="js/tools.js?v=ss1"></script>
+  <script src="js/data.js?v=op1"></script>
+  <script src="js/scenes.js?v=op1"></script>
+  <script src="js/photos.js?v=op1"></script>
+  <script src="js/placephoto.js?v=op1"></script>
+  <script src="js/towns.js?v=op1"></script>
+  <script src="js/bharat.js?v=op1"></script>
+  <script src="js/engine.js?v=op1"></script>
+  <script src="js/effects.js?v=op1"></script>
+  <script src="js/booking.js?v=op1"></script>
+  <script src="js/config.js?v=op1"></script>
+  <script src="js/map.js?v=op1"></script>
+  <script src="js/clock.js?v=op1"></script>
+  <script src="js/deals.js?v=op1"></script>
+  <script src="js/spotview.js?v=op1"></script>
+  <script src="js/live-transport.js?v=op1"></script>
+  <script src="js/live-stays.js?v=op1"></script>
+  <script src="js/app.js?v=op1"></script>
+  <script src="js/bharat-ui.js?v=op1"></script>
+  <script src="js/home.js?v=op1"></script>
+  <script src="js/tools-data.js?v=op1"></script>
+  <script src="js/tools.js?v=op1"></script>
 </body>
 </html>

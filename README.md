@@ -127,3 +127,22 @@ Set these in Vercel > Project > Settings > Environment Variables:
 | `DEALS_TRAVEL_ONLY` | `1` (default) keeps only travel offers; `0` passes everything |
 
 Expired offers are dropped, duplicates removed, and results are cached for 15 minutes. `localhost` with a plain static server has no `/api`, so it shows the built-in offers.
+
+## Live transport (Getting there tab)
+
+By default the Getting there options are **estimates** worked out by YatraIQ and are labelled as such; booking one is a demo.
+When a provider is configured, live options replace the estimates for that mode and are marked 🟢 Live.
+Every option also has a "Check live" link to a real search page. Set these in Vercel > Project > Settings > Environment Variables (details in `api/transport.js`):
+
+| Mode | Variables |
+|---|---|
+| Flights (Amadeus Self-Service) | `AMADEUS_CLIENT_ID`, `AMADEUS_CLIENT_SECRET`, optional `AMADEUS_ENV=production` (default is the limited test environment) |
+| Trains | `TRAIN_API_URL` (with `{from}` `{to}` `{date}` placeholders), `TRAIN_API_HEADERS` (JSON), `TRAIN_FIELD_MAP` (JSON) |
+| Buses | `BUS_API_URL`, `BUS_API_HEADERS`, `BUS_FIELD_MAP` |
+
+## Live stays (Stays tab)
+
+By default the Stays tab shows **sample stays with estimated prices**, labelled as such (names are illustrative; there are no real ratings or reviews), and booking one is a demo.
+With a provider configured, `api/stays.js` returns real bookable hotels and prices for your dates, marked 🟢 Live, and "Book on site" opens the provider/booking site.
+Use the same `AMADEUS_CLIENT_ID` / `AMADEUS_CLIENT_SECRET` (and optional `AMADEUS_ENV=production`) as for flights, or set `STAY_API_URL`, `STAY_API_HEADERS`, `STAY_FIELD_MAP` for another hotel-search API (see the header of `api/stays.js`).
+The tab always shows links to search live availability on Booking.com, Google Hotels and Airbnb for your dates.
